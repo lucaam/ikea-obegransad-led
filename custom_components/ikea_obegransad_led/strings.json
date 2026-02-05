@@ -1,0 +1,53 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "IKEA OBEGRÄNSAD LED",
+        "description": "Configure your IKEA OBEGRÄNSAD LED wall light. Example: {host_example}",
+        "data": {
+          "host": "Hostname or IP address",
+          "default_message_background_effect": "Default animation for messages"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Cannot connect to the device. Please check the hostname or IP address.",
+      "effect_does_not_exist": "The specified animation effect does not exist on the device.",
+      "unknown": "An unexpected error occurred."
+    },
+    "abort": {
+      "already_configured": "This device is already configured.",
+      "single_instance_allowed": "Only one instance per device is allowed."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "IKEA OBEGRÄNSAD LED Options",
+        "data": {
+          "default_message_background_effect": "Default animation for messages"
+        }
+      }
+    }
+  },
+  "services": {
+    "send_message": {
+      "name": "Send message",
+      "description": "Display a custom text message on the LED matrix.",
+      "fields": {
+        "message": {
+          "name": "Message",
+          "description": "The text message to display."
+        },
+        "repeat": {
+          "name": "Repeat count",
+          "description": "Number of times to repeat the message (1-1000)."
+        },
+        "delay": {
+          "name": "Delay",
+          "description": "Delay in milliseconds between message frames (0-10000)."
+        }
+      }
+    }
+  }
+}
