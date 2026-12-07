@@ -4,4 +4,4 @@
 pytest-homeassistant-custom-component==0.13.375
 # A requirement of Home Assistant's camera integration, which Home Assistant
 # installs at runtime and the tests do not.
-PyTurboJPEG==1.8.3
+PyTurboJPEG==2.6.1
