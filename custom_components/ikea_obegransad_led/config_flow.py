@@ -2,6 +2,7 @@
 
 import logging
 from typing import Any
+from urllib.parse import urlsplit
 
 import voluptuous as vol
 from homeassistant.config_entries import (
@@ -33,7 +34,6 @@ from .const import (
     DEFAULT_OTA_USERNAME,
     DOMAIN,
     ENTRY_VERSION,
-    MESSAGE_PLUGIN,
 )
 from .firmware import BOARDS
 
@@ -46,6 +46,24 @@ USER_SCHEMA = vol.Schema(
     }
 )
 RECONFIGURE_SCHEMA = vol.Schema({vol.Required(CONF_HOST): str})
+
+
+def normalize_host(text: str) -> str:
+    """The host (and port) of what was typed: a pasted URL works too.
+
+    ``http://192.168.1.5/``, ``192.168.1.5/api/info`` and ``192.168.1.5``
+    all give ``192.168.1.5``; a port is kept.
+    """
+    text = text.strip()
+    if "://" not in text:
+        text = f"http://{text}"
+    try:
+        netloc = urlsplit(text).netloc
+    except ValueError:
+        return ""
+    return netloc.rpartition("@")[2].strip()
+
+
 #: Board option meaning "tell it from the firmware".
 BOARD_AUTO = "auto"
 OPTIONS_SCHEMA = vol.Schema(
@@ -78,20 +96,19 @@ class IkeaObegransadLedFlowHandler(ConfigFlow, domain=DOMAIN):
 
     async def _async_validate(self, host: str) -> dict[str, str]:
         """Errors of the form for ``host`` (empty: the lamp answered)."""
+        if not host:
+            return {"base": "invalid_host"}
         client = IkeaObegransadLedApiClient(async_get_clientsession(self.hass), host)
         try:
-            info = await client.get_info()
+            await client.get_info()
         except IkeaObegransadLedError as err:
             _LOGGER.debug("Cannot connect to %s: %s", host, err)
             return {"base": "cannot_connect"}
         except Exception:
             _LOGGER.exception("Unexpected error while connecting to %s", host)
             return {"base": "unknown"}
-        names = {
-            str(plugin.get("name", "")).lower() for plugin in info.get("plugins", [])
-        }
-        if MESSAGE_PLUGIN.lower() not in names:
-            return {"base": "effect_does_not_exist"}
+        # No plugin is required: messages show over any plugin (DDP, when the
+        # lamp has it, only leaves the display blank afterwards).
         return {}
 
     async def async_step_user(
@@ -100,7 +117,7 @@ class IkeaObegransadLedFlowHandler(ConfigFlow, domain=DOMAIN):
         """Ask for the host of the lamp."""
         errors: dict[str, str] = {}
         if user_input is not None:
-            host = user_input[CONF_HOST].strip()
+            host = normalize_host(user_input[CONF_HOST])
             await self.async_set_unique_id(host.lower())
             self._abort_if_unique_id_configured()
             errors = await self._async_validate(host)
@@ -128,7 +145,7 @@ class IkeaObegransadLedFlowHandler(ConfigFlow, domain=DOMAIN):
         entry = self._get_reconfigure_entry()
         errors: dict[str, str] = {}
         if user_input is not None:
-            host = user_input[CONF_HOST].strip()
+            host = normalize_host(user_input[CONF_HOST])
             unique_id = host.lower()
             if unique_id != entry.unique_id:
                 await self.async_set_unique_id(unique_id)

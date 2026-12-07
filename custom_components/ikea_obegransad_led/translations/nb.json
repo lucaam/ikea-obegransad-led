@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "IKEA OBEGRÄNSAD LED",
-        "description": "Koble til en IKEA OBEGRÄNSAD med fastvaren ikea-led-obegraensad. Eksempel: {host_example}",
+        "description": "Koble til en IKEA OBEGRÄNSAD med fastvaren ikea-led-obegraensad. Eksempel: {host_example} (en innlimt URL som http://192.168.1.5/ fungerer også)",
         "data": {
           "host": "Vertsnavn eller IP-adresse",
           "weather_location": "Værsted"
@@ -26,8 +26,8 @@
     },
     "error": {
       "cannot_connect": "Kan ikke koble til enheten. Kontroller vertsnavnet eller IP-adressen.",
-      "effect_does_not_exist": "Lampen har ikke DDP-programtillegget som meldinger trenger: oppdater fastvaren.",
-      "unknown": "Det oppstod en uventet feil."
+      "unknown": "Det oppstod en uventet feil.",
+      "invalid_host": "Skriv inn vertsnavnet eller IP-adressen til lampen."
     },
     "abort": {
       "already_configured": "Denne enheten er allerede konfigurert.",
@@ -91,6 +91,11 @@
         "name": "Melding"
       }
     },
+    "number": {
+      "scheduled_brightness_level": {
+        "name": "Nivå for planlagt lysstyrke"
+      }
+    },
     "select": {
       "plugin": {
         "name": "Programtillegg"
@@ -138,6 +143,22 @@
       },
       "chip": {
         "name": "Brikke"
+      }
+    },
+    "switch": {
+      "schedule": {
+        "name": "Tidsplan"
+      },
+      "scheduled_brightness": {
+        "name": "Planlagt lysstyrke"
+      }
+    },
+    "time": {
+      "scheduled_brightness_start": {
+        "name": "Start for planlagt lysstyrke"
+      },
+      "scheduled_brightness_end": {
+        "name": "Slutt for planlagt lysstyrke"
       }
     },
     "update": {
@@ -188,6 +209,12 @@
     },
     "firmware_failed": {
       "message": "Fastvareoppdateringen mislyktes: {error}"
+    },
+    "schedule_empty": {
+      "message": "Lampen har ingen tidsplan for programtillegg: angi en først med handlingen set_schedule."
+    },
+    "identical_times": {
+      "message": "Planlagt lysstyrke trenger ulike start- og sluttider."
     }
   },
   "selector": {
