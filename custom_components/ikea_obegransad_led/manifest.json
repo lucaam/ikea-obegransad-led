@@ -1,13 +1,15 @@
 {
   "domain": "ikea_obegransad_led",
   "name": "IKEA OBEGRÄNSAD Led",
+  "categories": ["lighting.bulbs_lamps", "diy_makers.boards_hardware"],
   "codeowners": ["@lucaam"],
   "config_flow": true,
+  "connectivity": ["network"],
   "dependencies": [],
   "documentation": "https://github.com/lucaam/ikea-obegransad-led",
   "integration_type": "device",
-  "iot_class": "local_polling",
+  "iot_class": "local_push",
   "issue_tracker": "https://github.com/lucaam/ikea-obegransad-led/issues",
-  "requirements": ["aiohttp", "Pillow"],
-  "version": "0.5.1"
+  "requirements": [],
+  "version": "0.0.0"
 }

@@ -1,31 +1,51 @@
-"""Constants for IKEA OBEGRÄNSAD Led."""
+"""Constants of the IKEA OBEGRÄNSAD Led integration."""
 
-# Base component constants
-NAME = "IKEA OBEGRÄNSAD Led"
-DOMAIN = "ikea_obegransad_led"
-DOMAIN_DATA = f"{DOMAIN}_data"
-VERSION = "0.5.1"
+from datetime import timedelta
+from typing import Final
 
-ATTRIBUTION = "Data provided by IKEA OBEGRÄNSAD API for Wall Light with LED Matrix"
-ISSUE_URL = "https://github.com/lucaam/ikea-obegransad-led/issues"
+from homeassistant.const import Platform
 
-# Icons
-ICON = "mdi:wall"
+DOMAIN: Final = "ikea_obegransad_led"
+NAME: Final = "IKEA OBEGRÄNSAD Led"
+# A placeholder, like "version" in manifest.json: the release workflow writes
+# the version of the release into both when it builds the zip
+# (scripts/release/package.py). The git tag is the only record of a version.
+VERSION: Final = "0.0.0"
 
-# Device classes
+MANUFACTURER: Final = "IKEA"
+MODEL: Final = "OBEGRÄNSAD LED Wall Light"
+DEFAULT_NAME: Final = "Ikea OBEGRÄNSAD LED Wall Light"
+DEFAULT_HOST: Final = "ikea-led.lan"
 
-# Platforms
-LIGHT = "light"
-SENSOR = "sensor"
-BINARY_SENSOR = "binary_sensor"
-BUTTON = "button"
-SELECT = "select"
-NOTIFY = "notify"
-CAMERA = "camera"
-PLATFORMS = [LIGHT, BINARY_SENSOR, SENSOR, BUTTON, SELECT, CAMERA]
+PLATFORMS: Final = [
+    Platform.BINARY_SENSOR,
+    Platform.BUTTON,
+    Platform.CAMERA,
+    Platform.LIGHT,
+    Platform.NOTIFY,
+    Platform.SELECT,
+    Platform.SENSOR,
+]
 
+SCAN_INTERVAL: Final = timedelta(seconds=30)
 
-DEFAULT_EFFECTS = [
+#: Version of the config entries the config flow creates (see
+#: async_migrate_entry).
+ENTRY_VERSION: Final = 2
+
+# Config entry data (version 2). `host` is homeassistant.const.CONF_HOST.
+CONF_WEATHER_LOCATION: Final = "weather_location"
+# Keys of the version 1 entries: the labels of the old setup form were used
+# as keys, so the form could not be translated (migrated by
+# async_migrate_entry).
+LEGACY_CONF_HOST: Final = "Hostname or IP"
+LEGACY_CONF_WEATHER_LOCATION: Final = "Weather Location"
+
+# The plugin the lamp switches to before it shows a message.
+MESSAGE_PLUGIN: Final = "DDP"
+
+# Effects offered before the lamp reported its plugins.
+DEFAULT_EFFECTS: Final = [
     "Draw",
     "Breakout",
     "Snake",
@@ -44,51 +64,32 @@ DEFAULT_EFFECTS = [
     "DDP",
 ]
 
-# Configuration and options
-CONF_HOST = "Hostname or IP"
-CONF_SCAN_INTERVAL = 30
-CONF_DEFAULT_MESSAGE_BACKGROUND_EFFECT = "DDP"
-CONF_WEATHER_LOCATION = "Weather Location"
-# Defaults
-DEFAULT_NAME = "Ikea OBEGRÄNSAD LED Wall Light"
+# Values of `status` in /api/info (enum SYSTEM_STATUS of the firmware).
+STATUSES: Final = ("none", "wsbinary", "update", "loading")
 
-# Service names
-SERVICE_SEND_MESSAGE = "send_message"
-SERVICE_REMOVE_MESSAGE = "remove_message"
-SERVICE_SET_SCHEDULE = "set_schedule"
-SERVICE_START_SCHEDULE = "start_schedule"
-SERVICE_STOP_SCHEDULE = "stop_schedule"
-SERVICE_CLEAR_SCHEDULE = "clear_schedule"
-SERVICE_ROTATE_DISPLAY = "rotate_display"
-SERVICE_PERSIST_PLUGIN = "persist_plugin"
-SERVICE_CLEAR_STORAGE = "clear_storage"
-SERVICE_GET_DISPLAY_DATA = "get_display_data"
+# Service actions
+SERVICE_SEND_MESSAGE: Final = "send_message"
+SERVICE_REMOVE_MESSAGE: Final = "remove_message"
+SERVICE_SET_SCHEDULE: Final = "set_schedule"
+SERVICE_START_SCHEDULE: Final = "start_schedule"
+SERVICE_STOP_SCHEDULE: Final = "stop_schedule"
+SERVICE_CLEAR_SCHEDULE: Final = "clear_schedule"
+SERVICE_ROTATE_DISPLAY: Final = "rotate_display"
+SERVICE_PERSIST_PLUGIN: Final = "persist_plugin"
+SERVICE_CLEAR_STORAGE: Final = "clear_storage"
+SERVICE_GET_DISPLAY_DATA: Final = "get_display_data"
 
-# Service attributes
-ATTR_MESSAGE = "message"
-ATTR_MESSAGE_ID = "message_id"
-ATTR_REPEAT = "repeat"
-ATTR_DELAY = "delay"
-ATTR_GRAPH = "graph"
-ATTR_MINY = "miny"
-ATTR_MAXY = "maxy"
-ATTR_DIRECTION = "direction"
-ATTR_SCHEDULE = "schedule"
+# Service action fields
+ATTR_CONFIG_ENTRY_ID: Final = "config_entry_id"
+ATTR_MESSAGE: Final = "message"
+ATTR_MESSAGE_ID: Final = "message_id"
+ATTR_REPEAT: Final = "repeat"
+ATTR_DELAY: Final = "delay"
+ATTR_GRAPH: Final = "graph"
+ATTR_MINY: Final = "miny"
+ATTR_MAXY: Final = "maxy"
+ATTR_DIRECTION: Final = "direction"
+ATTR_SCHEDULE: Final = "schedule"
 
-# Rotation directions
-DIRECTION_RIGHT = "right"
-DIRECTION_LEFT = "left"
-
-
-STARTUP_MESSAGE = f"""
--------------------------------------------------------------------
-{NAME}
-Version: {VERSION}
-This custom integration allows you to control your IKEA OBEGRÄNSAD LED wall light.
-You can control the brightness, switch plugins, and display custom messages.
-Enjoy using your smart home setup!
-
-For help and documentation, visit the integration's GitHub page.
-{ISSUE_URL}
--------------------------------------------------------------------
-"""
+DIRECTION_RIGHT: Final = "right"
+DIRECTION_LEFT: Final = "left"

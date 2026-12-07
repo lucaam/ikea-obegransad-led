@@ -1,0 +1,130 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "schedule_active": {
+        "default": "mdi:calendar-clock",
+        "state": {
+          "off": "mdi:calendar-blank"
+        }
+      }
+    },
+    "button": {
+      "rotate_right": {
+        "default": "mdi:rotate-right"
+      },
+      "rotate_left": {
+        "default": "mdi:rotate-left"
+      },
+      "persist_plugin": {
+        "default": "mdi:content-save"
+      },
+      "clear_storage": {
+        "default": "mdi:delete-sweep"
+      },
+      "start_schedule": {
+        "default": "mdi:play"
+      },
+      "stop_schedule": {
+        "default": "mdi:stop"
+      },
+      "clear_schedule": {
+        "default": "mdi:calendar-remove"
+      }
+    },
+    "camera": {
+      "screen": {
+        "default": "mdi:dots-grid"
+      }
+    },
+    "light": {
+      "matrix": {
+        "default": "mdi:led-strip-variant",
+        "state": {
+          "off": "mdi:led-strip-variant-off"
+        }
+      }
+    },
+    "notify": {
+      "message": {
+        "default": "mdi:message-text"
+      }
+    },
+    "select": {
+      "plugin": {
+        "default": "mdi:format-list-bulleted"
+      }
+    },
+    "sensor": {
+      "rotation": {
+        "default": "mdi:screen-rotation"
+      },
+      "brightness": {
+        "default": "mdi:brightness-6"
+      },
+      "active_plugin": {
+        "default": "mdi:puzzle"
+      },
+      "status": {
+        "default": "mdi:information",
+        "state": {
+          "update": "mdi:update",
+          "loading": "mdi:loading",
+          "wsbinary": "mdi:draw"
+        }
+      },
+      "schedule_count": {
+        "default": "mdi:calendar-clock"
+      },
+      "wifi_signal": {
+        "default": "mdi:wifi"
+      },
+      "uptime": {
+        "default": "mdi:clock-outline"
+      },
+      "free_memory": {
+        "default": "mdi:memory"
+      },
+      "ip_address": {
+        "default": "mdi:ip-network"
+      },
+      "mac_address": {
+        "default": "mdi:network"
+      },
+      "weather_location": {
+        "default": "mdi:weather-cloudy"
+      }
+    }
+  },
+  "services": {
+    "send_message": {
+      "service": "mdi:message-text"
+    },
+    "remove_message": {
+      "service": "mdi:message-minus"
+    },
+    "set_schedule": {
+      "service": "mdi:calendar-edit"
+    },
+    "start_schedule": {
+      "service": "mdi:play"
+    },
+    "stop_schedule": {
+      "service": "mdi:stop"
+    },
+    "clear_schedule": {
+      "service": "mdi:calendar-remove"
+    },
+    "rotate_display": {
+      "service": "mdi:screen-rotation"
+    },
+    "persist_plugin": {
+      "service": "mdi:content-save"
+    },
+    "clear_storage": {
+      "service": "mdi:delete-sweep"
+    },
+    "get_display_data": {
+      "service": "mdi:grid"
+    }
+  }
+}

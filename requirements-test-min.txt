@@ -1,0 +1,9 @@
+# Tests against the oldest Home Assistant the integration supports
+# ("Tests (minimum Home Assistant)"): "homeassistant" in hacs.json, which the
+# Marketplace and HACS read to offer a release only to newer versions.
+# Raise both together; Renovate leaves this file alone.
+pytest-homeassistant-custom-component==0.13.195  # homeassistant==2024.12.5
+PyTurboJPEG==1.7.5
+# Not pinned by Home Assistant 2024.12: the newer releases start a thread the
+# test harness of that version reports as left behind.
+pycares==4.5.0

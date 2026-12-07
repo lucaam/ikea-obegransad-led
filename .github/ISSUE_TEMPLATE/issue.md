@@ -15,9 +15,16 @@ Issues not containing the minimum requirements will be closed:
 
 ## Version of the custom_component
 
-<!-- If you are not using the newest version, download and try that before opening an issue
-If you are unsure about the version check the const.py file.
+<!-- If you are not using the newest version, update and try that before opening an issue.
+The version is shown in HACS, and in Settings > Devices & services > IKEA OBEGRÄNSAD Led.
 -->
+
+## Version of Home Assistant and of the lamp firmware
+
+## Diagnostics
+
+<!-- Settings > Devices & services > IKEA OBEGRÄNSAD Led > ⋮ > Download diagnostics,
+then attach the file here (network details are redacted). -->
 
 ## Configuration
 

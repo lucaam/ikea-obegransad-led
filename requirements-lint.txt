@@ -1,0 +1,5 @@
+# Linters (job "Python linters"). Keep ruff equal to the rev of
+# astral-sh/ruff-pre-commit in .pre-commit-config.yaml (Renovate updates both
+# in one pull request).
+pre-commit==4.7.0
+ruff==0.17.6

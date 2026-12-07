@@ -179,3 +179,6 @@ pytest_buckets.txt
 # Home Assistant configuration
 config/*
 !config/configuration.yaml
+
+# commitlint (npm ci)
+node_modules/

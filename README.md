@@ -1,277 +1,179 @@
+<!-- ha-marketplace:exclude-start -->
 <p>
-  <img alt="GitHub Release" src="https://img.shields.io/github/v/release/lucaam/ikea-obegransad-led">
+  <a href="https://github.com/lucaam/ikea-obegransad-led/releases"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/lucaam/ikea-obegransad-led"></a>
+  <a href="https://github.com/lucaam/ikea-obegransad-led/actions/workflows/release.yml"><img alt="Release" src="https://github.com/lucaam/ikea-obegransad-led/actions/workflows/release.yml/badge.svg"></a>
   <img alt="GitHub License" src="https://img.shields.io/github/license/lucaam/ikea-obegransad-led">
   <a href="https://github.com/lucaam/ikea-obegransad-led/issues"><img alt="GitHub Issues" src="https://img.shields.io/github/issues/lucaam/ikea-obegransad-led"></a>
 </p>
+<!-- ha-marketplace:exclude-end -->
 
 # IKEA OBEGRÄNSAD Led
 
-Home Assistant integration to control IKEA OBEGRÄNSAD Wall Lamp hacked with [ph1p/ikea-led-obegraensad](https://github.com/ph1p/ikea-led-obegraensad) and an ESP32 device.
+Home Assistant integration for the IKEA OBEGRÄNSAD wall lamp hacked with an
+ESP32 running the [ph1p/ikea-led-obegraensad](https://github.com/ph1p/ikea-led-obegraensad)
+firmware. It talks to the lamp on your network: REST for commands and
+polling, the WebSocket for instant updates.
 
 ## ✨ Features
 
-### Device Control
-- [x] Turn the lamp on and off
-- [x] Adjust light intensity (brightness 0-255)
-- [x] Switch between available plugins/effects
-- [x] Display rotation (0°, 90°, 180°, 270°) *
-- [x] Persist current plugin as default *
+- **Light**: on/off, brightness (0-255) and every plugin of the lamp as an
+  effect. On firmware with a power switch (`/api/power`) on/off powers the
+  display and keeps its brightness; on older firmware off means brightness 0.
+- **Messages**: scrolling text and graphs (`send_message`), removable by ID,
+  and a **notify** entity for the standard `notify.send_message` action.
+- **Scheduling**: set, start, stop and clear the plugin schedule; a binary
+  sensor tells whether it runs.
+- **Display**: rotate it, keep the current plugin across reboots, a camera
+  with a live preview of the 16×16 matrix, the raw pixels as an action
+  response.
+- **Sensors**: rotation, brightness, active plugin, status, schedule length,
+  weather location; diagnostics for Wi-Fi signal, uptime, free memory, IP and
+  MAC address. Diagnostics downloads redact the network details.
+- Translated in English, Italian, French and Norwegian.
 
-### Messages & Display
-- [x] Send text messages with custom repeat and delay
-- [x] Display graphs alongside text messages
-- [x] Remove specific messages by ID
-- [x] Get raw display data (256 bytes for 16x16 matrix)
+Requires Home Assistant 2024.12 or newer. The brand icon shows in Home
+Assistant 2026.3 and newer.
 
-### Scheduling
-- [x] Set automatic plugin switching schedule
-- [x] Start/stop/clear schedule
-- [x] Binary sensor for schedule status
-- [x] View schedule details in attributes
-
-### Additional Features
-- [x] Extra state attributes (rotation, schedule, status, rows, cols)
-- [x] Full REST API support
-- [x] WebSocket support for real-time updates *
-- [x] Clear device storage
-- [x] Local polling integration
-
-<sup>* Requires WebSocket connection.</sup>
-
+<!-- ha-marketplace:exclude-start -->
 ## 📦 Installation
 
-The installation is made easy with the Home Assistant Community Store (HACS):
+### HACS or the Home Assistant Marketplace
 
-1. Open the Home Assistant Community Store
-2. Add this repository using the following URL: `https://github.com/lucaam/ikea-obegransad-led`
-3. Once added, navigate to **Configuration > Integrations** and look for `IKEA OBEGRÄNSAD Led`
-4. Configure the integration by providing:
-   - **Hostname or IP address** of your device
-   - **Default animation for messages** (default: DDP)
+1. Add the custom repository `https://github.com/lucaam/ikea-obegransad-led`
+   (category *Integration*) and install **IKEA OBEGRÄNSAD Led**.
+2. Restart Home Assistant.
+3. *Settings → Devices & services → Add integration →* **IKEA OBEGRÄNSAD Led**.
+
+[![Add the integration](https://my.home-assistant.io/badges/config_flow_start.svg)](https://my.home-assistant.io/redirect/config_flow_start/?domain=ikea_obegransad_led)
+
+### Manually
+
+Download `ikea-obegransad-led.zip` from the
+[latest release](https://github.com/lucaam/ikea-obegransad-led/releases/latest),
+extract it into `config/custom_components/ikea_obegransad_led/` and restart
+Home Assistant. Every release zip is attested:
+`gh attestation verify ikea-obegransad-led.zip --repo lucaam/ikea-obegransad-led`.
+<!-- ha-marketplace:exclude-end -->
+
+## ⚙️ Configuration
+
+The setup asks for:
+
+- **Hostname or IP address** of the lamp (e.g. `ikea-led.lan`). The lamp must
+  have the `DDP` plugin, which messages are shown over.
+- **Weather location** (optional): sent to the lamp's Weather plugin at every
+  start. Leave it empty to keep the one set on the lamp.
+
+When the address of the lamp changes, use **Reconfigure** on the integration
+entry instead of removing it.
 
 ## 🚀 Usage
 
-### Basic Control
+### Actions
 
-The integration creates a light entity that supports:
-
-- **Power**: Turn on/off
-- **Brightness**: 0-255
-- **Effects**: All available plugins from your device
-
-### Services
-
-#### Send Message
-
-Display a text message on the LED matrix:
+Every action takes an optional `config_entry_id`: it is needed only when more
+than one lamp is set up.
 
 ```yaml
-service: ikea_obegransad_led.send_message
+action: ikea_obegransad_led.send_message
 data:
   message: "Hello World!"
   repeat: 3
-  delay: 70
+  delay: 70          # ms between frames: lower scrolls faster
 ```
 
-With graph data:
-
 ```yaml
-service: ikea_obegransad_led.send_message
+action: ikea_obegransad_led.send_message
 data:
   message: "Temperature"
-  graph: "8,5,2,1,0,0,1,4,7,10,13,14,15,15,14,11"
+  graph: "8,5,2,1,0,0,1,4,7,10,13,14,15,15,14,11"   # or a list of numbers
   miny: 0
   maxy: 15
-  repeat: 1
-  delay: 50
-  message_id: "temp_graph_1"
+  message_id: 1      # a number: the firmware reads IDs as integers
 ```
 
-#### Remove Message
-
-Remove a specific message:
+| Action | What it does |
+| --- | --- |
+| `send_message` | Show a text and/or a graph (`message`, `graph`, `repeat`, `delay`, `miny`, `maxy`, `message_id`) |
+| `remove_message` | Remove the message with `message_id` |
+| `set_schedule` | Set and start a schedule: `schedule` is a JSON array like `[{"pluginId": 2, "duration": 60}]` |
+| `start_schedule`, `stop_schedule`, `clear_schedule` | Control the schedule |
+| `rotate_display` | Rotate by 90° (`direction`: `right` or `left`) |
+| `persist_plugin` | Start the lamp with the current plugin |
+| `clear_storage` | Erase the settings stored on the lamp |
+| `get_display_data` | Return the 256 pixel brightnesses (0-255), row by row |
 
 ```yaml
-service: ikea_obegransad_led.remove_message
+action: ikea_obegransad_led.get_display_data
+response_variable: display
+```
+
+Failures are reported to the caller (an automation stops with the reason)
+instead of only being logged.
+
+### Notifications
+
+```yaml
+action: notify.send_message
+target:
+  entity_id: notify.ikea_obegransad_led_wall_light_message
 data:
-  message_id: "temp_graph_1"
-```
-
-#### Set Schedule
-
-Automatically switch between plugins:
-
-```yaml
-service: ikea_obegransad_led.set_schedule
-data:
-  schedule: '[{"pluginId": 2, "duration": 60}, {"pluginId": 4, "duration": 120}]'
-```
-
-#### Control Schedule
-
-```yaml
-# Start schedule
-service: ikea_obegransad_led.start_schedule
-
-# Stop schedule
-service: ikea_obegransad_led.stop_schedule
-
-# Clear schedule
-service: ikea_obegransad_led.clear_schedule
-```
-
-#### Rotate Display
-
-```yaml
-service: ikea_obegransad_led.rotate_display
-data:
-  direction: "right"  # or "left"
-```
-
-#### Persist Plugin
-
-Save the current plugin as default:
-
-```yaml
-service: ikea_obegransad_led.persist_plugin
-```
-
-#### Clear Storage
-
-Clear device storage:
-
-```yaml
-service: ikea_obegransad_led.clear_storage
-```
-
-#### Get Display Data
-
-Retrieve raw display data:
-
-```yaml
-service: ikea_obegransad_led.get_display_data
+  title: Door
+  message: open
 ```
 
 ### Entities
 
-#### Light Entity
+| Entity | Notes |
+| --- | --- |
+| Light | Attributes: `rotation`, `persist_plugin`, `schedule_active`, `schedule`, `rows`, `cols`, `status` |
+| Select *Plugin* | The active plugin |
+| Binary sensor *Schedule Active* | Attributes: `schedule`, `schedule_count` |
+| Sensors | Rotation, Brightness (%), Active Plugin, Status (`none`, `wsbinary`, `update`, `loading`), Schedule Count, Weather Location |
+| Diagnostic sensors | WiFi Signal, Uptime, Free Memory, IP Address, MAC Address |
+| Buttons | Rotate Right/Left, Persist Plugin, Start/Stop/Clear Schedule, Clear Storage |
+| Camera *Screen* | Preview of the matrix |
+| Notify *Message* | For `notify.send_message` |
 
-Main control entity with attributes:
+More automations and dashboard cards: [EXAMPLES.md](EXAMPLES.md).
 
-- `brightness`: Current brightness (0-255)
-- `effect`: Current active plugin/effect
-- `effect_list`: List of available plugins
-- `rotation`: Display rotation (0, 1, 2, 3 = 0°, 90°, 180°, 270°)
-- `persist_plugin`: ID of persisted plugin
-- `schedule_active`: Whether schedule is running
-- `schedule`: Array of schedule items
-- `rows`: Display rows (16)
-- `cols`: Display columns (16)
-- `status`: Current device status
+### Upgrading from 0.5.x
 
-#### Binary Sensor Entity
+- The configuration entry is migrated automatically. Its entities keep their
+  IDs.
+- The integration no longer creates `input_text.ikea_message` by itself: if
+  you used it, create a text helper with that name (see EXAMPLES.md).
+- The *Status* sensor reports names (`none`, `update`, ...) instead of the
+  firmware's numbers.
+- Message IDs are numbers. Text IDs still work but the firmware reads them
+  as 0 (a warning is logged).
 
-A binary sensor indicating if the plugin schedule is active:
+## 🔧 Firmware API
 
-- **State**: `on` when schedule is running, `off` otherwise
-- **Attributes**:
-  - `schedule`: Current schedule configuration
-  - `schedule_count`: Number of items in schedule
-
-### Example Automations
-
-#### Display Temperature Graph
-
-```yaml
-automation:
-  - alias: "Display Temperature Graph"
-    trigger:
-      - platform: time_pattern
-        minutes: "/15"
-    action:
-      - service: ikea_obegransad_led.send_message
-        data:
-          message: "Temp"
-          graph: >
-            {% set temps = state_attr('sensor.temperature_history', 'values') %}
-            {{ temps | join(',') }}
-          miny: 15
-          maxy: 30
-          repeat: 2
-```
-
-#### Cycle Through Effects at Night
-
-```yaml
-automation:
-  - alias: "Night Effect Rotation"
-    trigger:
-      - platform: sun
-        event: sunset
-    action:
-      - service: ikea_obegransad_led.set_schedule
-        data:
-          schedule: '[{"pluginId": 5, "duration": 300}, {"pluginId": 8, "duration": 300}]'
-      - service: ikea_obegransad_led.start_schedule
-```
-
-#### Stop Schedule at Sunrise
-
-```yaml
-automation:
-  - alias: "Stop Schedule at Sunrise"
-    trigger:
-      - platform: sun
-        event: sunrise
-    action:
-      - service: ikea_obegransad_led.stop_schedule
-```
-
-## 🔧 API Reference
-
-The integration mirrors the [C++ firmware API](https://github.com/ph1p/ikea-led-obegraensad#http-api-reference):
-
-- `GET /api/info` - Device information
-- `PATCH /api/plugin?id={id}` - Set plugin
-- `PATCH /api/brightness?value={value}` - Set brightness  
-- `GET /api/message?text=...` - Send message
-- `GET /api/removemessage?id={id}` - Remove message
-- `POST /api/schedule` - Set schedule
-- `GET /api/schedule/start` - Start schedule
-- `GET /api/schedule/stop` - Stop schedule
-- `GET /api/schedule/clear` - Clear schedule
-- `GET /api/clearstorage` - Clear storage
-- `GET /api/data` - Get display data
-
-WebSocket endpoint: `ws://{host}/ws` (planned for future releases)
+The integration uses the [firmware API](https://github.com/ph1p/ikea-led-obegraensad#http-api-reference):
+`GET /api/info`, `PATCH /api/plugin`, `PATCH /api/brightness`,
+`PATCH /api/power`, `GET /api/message`, `GET /api/removemessage`,
+`POST /api/schedule`, `GET /api/schedule/{start,stop,clear}`,
+`GET /api/storage/clear`, `GET /api/data`, `GET|POST /api/config`, and the
+WebSocket `ws://<host>/ws` (info events, `rotate`, `persist-plugin`).
 
 ## 🐛 Troubleshooting
 
-### Device Not Found
+- **Cannot connect**: check the address and that the lamp answers
+  `http://<host>/api/info` from the Home Assistant host.
+- **Effects or messages do not work**: the firmware must have the plugins
+  (and `DDP` for messages); check the log of Home Assistant.
+- **Rotate / persist fail**: they need the WebSocket; the error says when it
+  is not connected (it reconnects by itself).
+- Download the diagnostics of the integration entry when you open an issue.
 
-- Verify the IP address/hostname is correct
-- Ensure the device is on the same network
-- Check that the firmware is properly flashed
-
-### Effects Not Working
-
-- Verify your firmware has the required plugins
-- Check the logs for any API errors
-- Ensure the device is accessible via HTTP
-
-### Schedule Not Starting
-
-- Verify the schedule JSON format is correct
-- Check that plugin IDs exist on your device
-- View the binary sensor state for schedule status
-
+<!-- ha-marketplace:exclude-start -->
 ## 🤝 Contributing
 
-Any contributions you make are **greatly appreciated**. Please read [CONTRIBUTING.md](https://github.com/lucaam/ikea-obegransad-led/blob/main/CONTRIBUTING.md) for details on the code of conduct and the process for submitting pull requests.
-
-## 📝 Versioning
-
-[SemVer](http://semver.org/) is used for versioning. For the versions available, see the [tags on this repository](https://github.com/lucaam/ikea-obegransad-led/tags).
+Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md) for the
+development setup, the checks and how releases work ([RELEASE.md](RELEASE.md)).
+Pull request titles follow Conventional Commits; merging one releases a new
+version automatically.
 
 ## 👥 Authors
 
@@ -281,7 +183,7 @@ See also the list of [contributors](https://github.com/lucaam/ikea-obegransad-le
 
 ## 📄 License
 
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details
+MIT: see [LICENSE](LICENSE).
 
 ## 🙏 Acknowledgments
 
@@ -289,3 +191,4 @@ This project is licensed under the MIT License - see the [LICENSE](LICENSE) file
 - [🔧 ph1p's ikea-led-obegraensad Project](https://github.com/ph1p/ikea-led-obegraensad)
 - [🏠 Home Assistant](https://www.home-assistant.io/)
 - [🤖 ChatGPT](https://chatgpt.com/)
+<!-- ha-marketplace:exclude-end -->
