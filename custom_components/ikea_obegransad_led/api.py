@@ -148,6 +148,15 @@ class IkeaObegransadLedApiClient:
         """Set the brightness (0-255)."""
         await self._request("PATCH", "brightness", params={"value": value})
 
+    async def set_brightness_schedule(self, schedule: dict[str, Any]) -> dict[str, Any]:
+        """Configure the scheduled brightness; the new brightness state.
+
+        ``schedule``: ``enabled``, ``startTime`` and ``endTime`` (``HH:MM``),
+        ``brightness`` (0-255), all required. The answer holds
+        ``baseBrightness``, ``brightness`` and ``brightnessSchedule``.
+        """
+        return await self._request("PUT", "brightness-schedule", json_body=schedule)
+
     async def set_power(self, *, on: bool) -> None:
         """Switch the display on or off (firmware with /api/power)."""
         await self._request("PATCH", "power", params={"state": "on" if on else "off"})

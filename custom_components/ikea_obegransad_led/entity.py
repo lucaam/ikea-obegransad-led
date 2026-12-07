@@ -14,7 +14,7 @@ from homeassistant.helpers.device_registry import (
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .api import IkeaObegransadLedError
-from .const import DEFAULT_NAME, DOMAIN, MANUFACTURER, MODEL, VERSION
+from .const import DEFAULT_NAME, DOMAIN, MANUFACTURER, MODEL
 from .coordinator import IkeaObegransadLedDataUpdateCoordinator
 
 
@@ -39,7 +39,8 @@ class IkeaObegransadLedEntity(
             name=DEFAULT_NAME,
             manufacturer=MANUFACTURER,
             model=MODEL,
-            sw_version=VERSION,
+            # The firmware of the lamp, when it is an official build.
+            sw_version=coordinator.running_firmware.version,
             hw_version=coordinator.running_firmware.chip,
             configuration_url=f"http://{entry.data[CONF_HOST]}",
         )

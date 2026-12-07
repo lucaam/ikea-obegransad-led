@@ -31,6 +31,13 @@ INFO: dict[str, Any] = {
     "power": True,
     "baseBrightness": 200,
     "brightness": 200,
+    "brightnessSchedule": {
+        "enabled": False,
+        "startTime": "22:00",
+        "endTime": "07:00",
+        "brightness": 20,
+        "active": False,
+    },
     "scheduleActive": False,
     "rssi": -58,
     "uptime": 3600,

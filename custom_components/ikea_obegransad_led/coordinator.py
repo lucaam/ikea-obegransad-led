@@ -9,12 +9,18 @@ from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.exceptions import HomeAssistantError
+from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import IkeaObegransadLedApiClient, IkeaObegransadLedError
-from .const import CONF_BOARD, DOMAIN, FIRMWARE_SCAN_INTERVAL, SCAN_INTERVAL
+from .const import (
+    CONF_BOARD,
+    CONNECTED_SCAN_INTERVAL,
+    DOMAIN,
+    FIRMWARE_SCAN_INTERVAL,
+    SCAN_INTERVAL,
+)
 from .firmware import (
     FirmwareError,
     FirmwareRelease,
@@ -66,6 +72,7 @@ class IkeaObegransadLedDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         #: /ota/metadata (chip family, firmware sizes); None if not available.
         self.ota_metadata: dict[str, Any] | None = None
         self._ota_metadata_read = False
+        self._was_connected = False
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -121,6 +128,21 @@ class IkeaObegransadLedDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             )
 
     @callback
+    def async_websocket_connection(self, connected: bool) -> None:  # noqa: FBT001
+        """Poll slowly while the lamp pushes its changes, often otherwise.
+
+        When the connection drops the state is refreshed at once, so a lamp
+        that went offline shows up as unavailable within seconds. After a
+        reconnection a refresh is asked too (changes may have been missed);
+        the lamp usually answers first with an info event, which brings the
+        state and makes the refresh unnecessary.
+        """
+        self.update_interval = CONNECTED_SCAN_INTERVAL if connected else SCAN_INTERVAL
+        if not connected or self._was_connected:
+            self.hass.async_create_task(self.async_request_refresh())
+        self._was_connected = True
+
+    @callback
     def async_set_optimistic(self, update: dict[str, Any]) -> None:
         """Show the effect of a command before the lamp confirms it."""
         self.async_set_updated_data({**self.data, **update})
@@ -136,6 +158,39 @@ class IkeaObegransadLedDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             self.async_set_optimistic(update)
         if not self.websocket.connected:
             await self.async_request_refresh()
+
+    @property
+    def brightness_schedule(self) -> dict[str, Any] | None:
+        """The scheduled brightness (firmware that has it), None otherwise."""
+        schedule = self.data.get("brightnessSchedule")
+        return schedule if isinstance(schedule, dict) else None
+
+    async def async_set_brightness_schedule(self, **changes: Any) -> None:
+        """Change part of the scheduled brightness (the rest is kept).
+
+        ``changes`` uses the firmware's keys: ``enabled``, ``startTime``,
+        ``endTime``, ``brightness``. The lamp needs all of them, and refuses
+        identical start and end times.
+        """
+        current = self.brightness_schedule or {}
+        schedule = {
+            "enabled": bool(current.get("enabled", False)),
+            "startTime": str(current.get("startTime", "22:00")),
+            "endTime": str(current.get("endTime", "07:00")),
+            "brightness": int(current.get("brightness", 20)),
+            **changes,
+        }
+        if schedule["startTime"] == schedule["endTime"]:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="identical_times"
+            )
+        answer = await self.client.set_brightness_schedule(schedule)
+        update = {
+            key: answer[key]
+            for key in ("baseBrightness", "brightness", "brightnessSchedule")
+            if key in answer
+        }
+        self.async_set_optimistic(update or {"brightnessSchedule": schedule})
 
     async def async_activate_plugin(self, name: str) -> bool:
         """Activate a plugin by name; False if the lamp has no such plugin.

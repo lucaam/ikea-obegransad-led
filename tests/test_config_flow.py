@@ -14,6 +14,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.ikea_obegransad_led.api import (
     IkeaObegransadLedConnectionError,
 )
+from custom_components.ikea_obegransad_led.config_flow import normalize_host
 from custom_components.ikea_obegransad_led.const import (
     CONF_BOARD,
     CONF_OTA_PASSWORD,
@@ -85,15 +86,52 @@ async def test_user_flow_errors_and_recovery(
     assert result["type"] is FlowResultType.CREATE_ENTRY
 
 
-async def test_user_flow_needs_the_message_plugin(
+async def test_user_flow_needs_no_plugin(
     hass: HomeAssistant, mock_client: MagicMock, info: dict[str, Any]
 ) -> None:
+    # Messages show over any plugin: a lamp without DDP is set up too.
     info["plugins"] = [{"id": 1, "name": "Draw"}]
 
     result = await _user_flow(hass, {CONF_HOST: HOST})
 
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+
+
+@pytest.mark.parametrize(
+    ("typed", "host"),
+    [
+        ("http://192.168.1.5/", "192.168.1.5"),
+        ("192.168.1.5/api/info", "192.168.1.5"),
+        ("https://user:pw@lamp.lan:8080/x?y", "lamp.lan:8080"),
+        ("  ikea-led.lan  ", "ikea-led.lan"),
+        ("http://[fe80::1]:80/", "[fe80::1]:80"),
+        ("", ""),
+        ("http://", ""),
+        ("http://[fe80::1/", ""),
+    ],
+)
+def test_normalize_host(typed: str, host: str) -> None:
+    assert normalize_host(typed) == host
+
+
+async def test_user_flow_takes_a_pasted_url(
+    hass: HomeAssistant, mock_client: MagicMock
+) -> None:
+    result = await _user_flow(hass, {CONF_HOST: "http://192.168.1.5/"})
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"][CONF_HOST] == "192.168.1.5"
+    assert result["result"].unique_id == "192.168.1.5"
+
+
+async def test_user_flow_without_a_host(
+    hass: HomeAssistant, mock_client: MagicMock
+) -> None:
+    result = await _user_flow(hass, {CONF_HOST: "http:// "})
+
     assert result["type"] is FlowResultType.FORM
-    assert result["errors"] == {"base": "effect_does_not_exist"}
+    assert result["errors"] == {"base": "invalid_host"}
+    mock_client.get_info.assert_not_called()
 
 
 async def test_user_flow_aborts_for_a_configured_lamp(
@@ -113,7 +151,7 @@ async def test_reconfigure_changes_the_host(
     assert result["step_id"] == "reconfigure"
 
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], {CONF_HOST: "192.168.1.60"}
+        result["flow_id"], {CONF_HOST: "http://192.168.1.60/"}
     )
 
     assert result["type"] is FlowResultType.ABORT

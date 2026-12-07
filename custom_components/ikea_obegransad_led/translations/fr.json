@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "IKEA OBEGRÄNSAD LED",
-        "description": "Connectez une IKEA OBEGRÄNSAD équipée du firmware ikea-led-obegraensad. Exemple : {host_example}",
+        "description": "Connectez une IKEA OBEGRÄNSAD équipée du firmware ikea-led-obegraensad. Exemple : {host_example} (une URL collée comme http://192.168.1.5/ fonctionne aussi)",
         "data": {
           "host": "Nom d'hôte ou adresse IP",
           "weather_location": "Lieu météo"
@@ -26,8 +26,8 @@
     },
     "error": {
       "cannot_connect": "Impossible de se connecter à l'appareil. Vérifiez le nom d'hôte ou l'adresse IP.",
-      "effect_does_not_exist": "La lampe n'a pas le plugin DDP, nécessaire aux messages : mettez à jour son firmware.",
-      "unknown": "Une erreur inattendue s'est produite."
+      "unknown": "Une erreur inattendue s'est produite.",
+      "invalid_host": "Saisissez le nom d'hôte ou l'adresse IP de la lampe."
     },
     "abort": {
       "already_configured": "Cet appareil est déjà configuré.",
@@ -91,6 +91,11 @@
         "name": "Message"
       }
     },
+    "number": {
+      "scheduled_brightness_level": {
+        "name": "Niveau de luminosité programmée"
+      }
+    },
     "select": {
       "plugin": {
         "name": "Plugin"
@@ -138,6 +143,22 @@
       },
       "chip": {
         "name": "Puce"
+      }
+    },
+    "switch": {
+      "schedule": {
+        "name": "Planification"
+      },
+      "scheduled_brightness": {
+        "name": "Luminosité programmée"
+      }
+    },
+    "time": {
+      "scheduled_brightness_start": {
+        "name": "Début de la luminosité programmée"
+      },
+      "scheduled_brightness_end": {
+        "name": "Fin de la luminosité programmée"
       }
     },
     "update": {
@@ -188,6 +209,12 @@
     },
     "firmware_failed": {
       "message": "La mise à jour du firmware a échoué : {error}"
+    },
+    "schedule_empty": {
+      "message": "La lampe n'a pas de planification des plugins : définissez-en une d'abord avec l'action set_schedule."
+    },
+    "identical_times": {
+      "message": "La luminosité programmée demande des heures de début et de fin différentes."
     }
   },
   "selector": {

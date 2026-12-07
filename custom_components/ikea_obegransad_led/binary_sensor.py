@@ -32,6 +32,8 @@ class IkeaObegransadScheduleSensor(IkeaObegransadLedEntity, BinarySensorEntity):
 
     _attr_device_class = BinarySensorDeviceClass.RUNNING
     _attr_translation_key = "schedule_active"
+    # The schedule switch has the same state: new installations skip this.
+    _attr_entity_registry_enabled_default = False
 
     def __init__(self, coordinator: IkeaObegransadLedDataUpdateCoordinator) -> None:
         """Create the sensor."""

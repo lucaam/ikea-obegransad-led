@@ -82,6 +82,7 @@ class IkeaObegransadLedLight(IkeaObegransadLedEntity, LightEntity):
             "persist_plugin": data.get("persist-plugin"),
             "schedule_active": bool(data.get("scheduleActive")),
             "schedule": self.coordinator.schedule,
+            "base_brightness": data.get("baseBrightness"),
             "rows": data.get("rows", 16),
             "cols": data.get("cols", 16),
             "status": status,

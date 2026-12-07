@@ -3,7 +3,7 @@
     "step": {
       "user": {
         "title": "IKEA OBEGRÄNSAD LED",
-        "description": "Connect to an IKEA OBEGRÄNSAD running the ikea-led-obegraensad firmware. Example: {host_example}",
+        "description": "Connect to an IKEA OBEGRÄNSAD running the ikea-led-obegraensad firmware. Example: {host_example} (a pasted URL such as http://192.168.1.5/ works too)",
         "data": {
           "host": "Hostname or IP address",
           "weather_location": "Weather location"
@@ -26,8 +26,8 @@
     },
     "error": {
       "cannot_connect": "Cannot connect to the device. Please check the hostname or IP address.",
-      "effect_does_not_exist": "The lamp has no DDP plugin, which messages need: update its firmware.",
-      "unknown": "An unexpected error occurred."
+      "unknown": "An unexpected error occurred.",
+      "invalid_host": "Enter the hostname or IP address of the lamp."
     },
     "abort": {
       "already_configured": "This device is already configured.",
@@ -91,6 +91,11 @@
         "name": "Message"
       }
     },
+    "number": {
+      "scheduled_brightness_level": {
+        "name": "Scheduled Brightness Level"
+      }
+    },
     "select": {
       "plugin": {
         "name": "Plugin"
@@ -138,6 +143,22 @@
       },
       "chip": {
         "name": "Chip"
+      }
+    },
+    "switch": {
+      "schedule": {
+        "name": "Schedule"
+      },
+      "scheduled_brightness": {
+        "name": "Scheduled Brightness"
+      }
+    },
+    "time": {
+      "scheduled_brightness_start": {
+        "name": "Scheduled Brightness Start"
+      },
+      "scheduled_brightness_end": {
+        "name": "Scheduled Brightness End"
       }
     },
     "update": {
@@ -188,6 +209,12 @@
     },
     "firmware_failed": {
       "message": "The firmware update failed: {error}"
+    },
+    "schedule_empty": {
+      "message": "The lamp has no plugin schedule: set one with the set_schedule action first."
+    },
+    "identical_times": {
+      "message": "The scheduled brightness needs different start and end times."
     }
   },
   "selector": {

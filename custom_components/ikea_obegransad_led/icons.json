@@ -49,6 +49,11 @@
         "default": "mdi:message-text"
       }
     },
+    "number": {
+      "scheduled_brightness_level": {
+        "default": "mdi:brightness-4"
+      }
+    },
     "select": {
       "plugin": {
         "default": "mdi:format-list-bulleted"
@@ -95,6 +100,28 @@
       },
       "chip": {
         "default": "mdi:chip"
+      }
+    },
+    "switch": {
+      "schedule": {
+        "default": "mdi:calendar-clock",
+        "state": {
+          "off": "mdi:calendar-blank"
+        }
+      },
+      "scheduled_brightness": {
+        "default": "mdi:brightness-auto",
+        "state": {
+          "off": "mdi:brightness-7"
+        }
+      }
+    },
+    "time": {
+      "scheduled_brightness_start": {
+        "default": "mdi:weather-night"
+      },
+      "scheduled_brightness_end": {
+        "default": "mdi:weather-sunny"
       }
     },
     "update": {

@@ -23,12 +23,18 @@ PLATFORMS: Final = [
     Platform.CAMERA,
     Platform.LIGHT,
     Platform.NOTIFY,
+    Platform.NUMBER,
     Platform.SELECT,
     Platform.SENSOR,
+    Platform.SWITCH,
+    Platform.TIME,
     Platform.UPDATE,
 ]
 
 SCAN_INTERVAL: Final = timedelta(seconds=30)
+#: While the WebSocket is connected the lamp pushes its changes: polling only
+#: brings the network details (signal, uptime, memory) and is a safety net.
+CONNECTED_SCAN_INTERVAL: Final = timedelta(minutes=5)
 #: How often the releases of the firmware are read from GitHub.
 FIRMWARE_SCAN_INTERVAL: Final = timedelta(hours=6)
 

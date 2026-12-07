@@ -7,7 +7,7 @@ from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_OTA_PASSWORD, CONF_WEATHER_LOCATION
+from .const import CONF_OTA_PASSWORD, CONF_WEATHER_LOCATION, VERSION
 from .coordinator import IkeaObegransadLedConfigEntry
 
 TO_REDACT = {
@@ -26,6 +26,7 @@ async def async_get_config_entry_diagnostics(
     """The entry, the last state of the lamp and the WebSocket status."""
     coordinator = entry.runtime_data
     return {
+        "integration_version": VERSION,
         "entry": {
             "version": entry.version,
             "data": async_redact_data(dict(entry.data), TO_REDACT),

@@ -60,11 +60,15 @@ BUTTONS: tuple[IkeaObegransadLedButtonEntityDescription, ...] = (
     IkeaObegransadLedButtonEntityDescription(
         key="start_schedule",
         translation_key="start_schedule",
+        # Replaced by the schedule switch on new installations.
+        entity_registry_enabled_default=False,
         press_fn=lambda c: c.client.start_schedule(),
     ),
     IkeaObegransadLedButtonEntityDescription(
         key="stop_schedule",
         translation_key="stop_schedule",
+        # Replaced by the schedule switch on new installations.
+        entity_registry_enabled_default=False,
         press_fn=lambda c: c.client.stop_schedule(),
     ),
     IkeaObegransadLedButtonEntityDescription(

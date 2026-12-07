@@ -29,6 +29,7 @@ ignore = [
     "D",        # test names say what they test
     "FBT001",   # parametrized booleans
     "FBT002",
+    "FBT003",
     "PLR0913",  # fixtures are arguments
     "PLR0917",
     "PLR2004",  # magic values in assertions
