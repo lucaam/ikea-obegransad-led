@@ -1,4 +1,7 @@
-"""State of the lamp: polled over REST, pushed over the WebSocket."""
+"""State of the lamp: polled over REST, pushed over the WebSocket.
+
+Also the releases of the firmware, read from GitHub every few hours.
+"""
 
 import logging
 from collections.abc import Awaitable
@@ -7,10 +10,18 @@ from typing import Any
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import IkeaObegransadLedApiClient, IkeaObegransadLedError
-from .const import DOMAIN, SCAN_INTERVAL
+from .const import CONF_BOARD, DOMAIN, FIRMWARE_SCAN_INTERVAL, SCAN_INTERVAL
+from .firmware import (
+    FirmwareError,
+    FirmwareRelease,
+    RunningFirmware,
+    async_fetch_releases,
+    running_firmware,
+)
 from .websocket import IkeaObegransadWebSocket
 
 _LOGGER = logging.getLogger(__name__)
@@ -49,8 +60,12 @@ class IkeaObegransadLedDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         )
         self.client = client
         self.websocket = websocket
+        self.firmware = IkeaObegransadFirmwareCoordinator(hass, entry)
         #: Location of the Weather plugin (from /api/config), None if unknown.
         self.weather_location: str | None = None
+        #: /ota/metadata (chip family, firmware sizes); None if not available.
+        self.ota_metadata: dict[str, Any] | None = None
+        self._ota_metadata_read = False
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -59,7 +74,33 @@ class IkeaObegransadLedDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
             raise UpdateFailed(str(err)) from err
         if self.weather_location is None:
             await self.async_refresh_weather_location()
+        if not self._ota_metadata_read or self._restarted(info):
+            await self.async_refresh_ota_metadata()
         return info
+
+    def _restarted(self, info: dict[str, Any]) -> bool:
+        """Whether the lamp restarted since the last poll (e.g. updated)."""
+        before = (self.data or {}).get("uptime")
+        now = info.get("uptime")
+        return isinstance(before, int) and isinstance(now, int) and now < before
+
+    async def async_refresh_ota_metadata(self) -> None:
+        """Read the chip and the firmware size (once: they change with updates)."""
+        try:
+            self.ota_metadata = await self.client.get_ota_metadata()
+        except IkeaObegransadLedError as err:
+            _LOGGER.debug("Cannot read the OTA metadata of the lamp: %s", err)
+            return
+        self._ota_metadata_read = True
+
+    @property
+    def running_firmware(self) -> RunningFirmware:
+        """Chip, board and version of the firmware of the lamp."""
+        return running_firmware(
+            self.ota_metadata,
+            self.firmware.data or [],
+            self.config_entry.options.get(CONF_BOARD),
+        )
 
     async def async_refresh_weather_location(self) -> None:
         """Read the weather location from the lamp (kept when that fails)."""
@@ -78,6 +119,46 @@ class IkeaObegransadLedDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
                 translation_key="websocket_unavailable",
                 translation_placeholders={"host": self.client.host},
             )
+
+    @callback
+    def async_set_optimistic(self, update: dict[str, Any]) -> None:
+        """Show the effect of a command before the lamp confirms it."""
+        self.async_set_updated_data({**self.data, **update})
+
+    async def async_command_done(self, update: dict[str, Any] | None = None) -> None:
+        """Bring the state up to date after a command, with no extra request.
+
+        ``update`` is what the command changed. While the WebSocket is
+        connected the lamp pushes its new state by itself (or the next poll
+        brings it); otherwise the state is refreshed.
+        """
+        if update:
+            self.async_set_optimistic(update)
+        if not self.websocket.connected:
+            await self.async_request_refresh()
+
+    async def async_activate_plugin(self, name: str) -> bool:
+        """Activate a plugin by name; False if the lamp has no such plugin.
+
+        Uses the known plugin ids, and sends nothing when the plugin is
+        already active (known for sure while the WebSocket is connected).
+        """
+        plugin_id = next(
+            (
+                pid
+                for pname, pid in self.plugins.items()
+                if pname.lower() == name.lower()
+            ),
+            None,
+        )
+        if plugin_id is None:
+            # The list may be older than the plugins of the lamp.
+            return await self.client.set_plugin_by_name(name)
+        if self.data.get("plugin") == plugin_id and self.websocket.connected:
+            return True
+        await self.client.set_plugin(plugin_id)
+        self.async_set_optimistic({"plugin": plugin_id})
+        return True
 
     @callback
     def async_handle_push(self, payload: dict[str, Any]) -> None:
@@ -127,3 +208,32 @@ class IkeaObegransadLedDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
     def schedule(self) -> list[dict[str, Any]]:
         """The plugin schedule."""
         return list(self.data.get("schedule") or [])
+
+
+class IkeaObegransadFirmwareCoordinator(DataUpdateCoordinator[list[FirmwareRelease]]):
+    """The published releases of the firmware (GitHub), newest first."""
+
+    config_entry: IkeaObegransadLedConfigEntry
+
+    def __init__(
+        self, hass: HomeAssistant, entry: IkeaObegransadLedConfigEntry
+    ) -> None:
+        """Read the releases every FIRMWARE_SCAN_INTERVAL."""
+        super().__init__(
+            hass,
+            _LOGGER,
+            config_entry=entry,
+            name=f"{DOMAIN} firmware",
+            update_interval=FIRMWARE_SCAN_INTERVAL,
+        )
+
+    async def _async_update_data(self) -> list[FirmwareRelease]:
+        try:
+            return await async_fetch_releases(async_get_clientsession(self.hass))
+        except FirmwareError as err:
+            raise UpdateFailed(str(err)) from err
+
+    @property
+    def latest(self) -> FirmwareRelease | None:
+        """The newest release."""
+        return self.data[0] if self.data else None

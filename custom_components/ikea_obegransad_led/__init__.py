@@ -7,8 +7,9 @@ firmware: the state is polled over REST and pushed over the WebSocket.
 import logging
 
 from homeassistant.const import CONF_HOST
-from homeassistant.core import HomeAssistant
+from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
@@ -57,6 +58,7 @@ async def async_setup_entry(
 
     if weather_location := entry.data.get(CONF_WEATHER_LOCATION, "").strip():
         try:
+            # Written only when it differs: the lamp saves it to its flash.
             await client.set_weather_location(weather_location)
         except IkeaObegransadLedError as err:
             _LOGGER.warning("Cannot set the weather location of %s: %s", host, err)
@@ -70,9 +72,41 @@ async def async_setup_entry(
         hass, websocket.listen_forever(), f"{DOMAIN} websocket {host}"
     )
     entry.async_on_unload(websocket.disconnect)
+    # The firmware releases come from GitHub: the setup does not wait for them
+    # (nor fails without internet).
+    entry.async_create_background_task(
+        hass, coordinator.firmware.async_refresh(), f"{DOMAIN} firmware {host}"
+    )
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+
+    @callback
+    def async_update_hardware() -> None:
+        """Show the chip of the lamp on its device, once it is known."""
+        if not (chip := coordinator.running_firmware.chip):
+            return
+        registry = dr.async_get(hass)
+        for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
+            if device.hw_version != chip:
+                registry.async_update_device(device.id, hw_version=chip)
+
+    entry.async_on_unload(coordinator.async_add_listener(async_update_hardware))
+    entry.async_on_unload(
+        coordinator.firmware.async_add_listener(async_update_hardware)
+    )
+    entry.async_on_unload(
+        entry.add_update_listener(_async_options_updated)  # the board may change
+    )
     return True
+
+
+async def _async_options_updated(
+    hass: HomeAssistant,  # noqa: ARG001
+    entry: IkeaObegransadLedConfigEntry,
+) -> None:
+    """New options (board, OTA credentials): the entities read them again."""
+    entry.runtime_data.async_update_listeners()
+    entry.runtime_data.firmware.async_update_listeners()
 
 
 async def async_unload_entry(

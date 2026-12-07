@@ -80,8 +80,10 @@ the `commitlint` check lints and which decides the automatic release:
 
 - `feat: ...` → minor release
 - `fix: ...`, `perf: ...`, `revert: ...`, `build(deps): ...` → patch
-- breaking change: `feat!: ...` (the `!` in the title) or a
-  `BREAKING CHANGE: ...` footer → major (minor while the version is `0.y.z`)
+- breaking change: `feat!: ...` (the `!` in the title) → major (minor while
+  the version is `0.y.z`). The description needs a paragraph starting with
+  `BREAKING CHANGE: ` that says what users must do: it goes into the release
+  notes.
 - `refactor:`, `docs:`, `test:`, `chore:`, `ci:`, `style:` → no release (they
   ship with the next one)
 

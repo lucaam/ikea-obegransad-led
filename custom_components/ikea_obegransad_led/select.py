@@ -54,4 +54,4 @@ class IkeaObegransadPluginSelect(IkeaObegransadLedEntity, SelectEntity):
                 translation_placeholders={"effect": option},
             )
         await self.coordinator.client.set_plugin(plugin_id)
-        await self.coordinator.async_request_refresh()
+        await self.coordinator.async_command_done({"plugin": plugin_id})

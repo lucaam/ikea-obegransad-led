@@ -147,7 +147,7 @@ async def _send_message(
         _LOGGER.warning(
             "Message id %r is not a number: the lamp reads it as 0", message_id
         )
-    await coordinator.client.set_plugin_by_name(MESSAGE_PLUGIN)
+    await coordinator.async_activate_plugin(MESSAGE_PLUGIN)
     await coordinator.client.send_message(
         text=message,
         repeat=call.data[ATTR_REPEAT],
@@ -169,7 +169,7 @@ async def _set_schedule(
     coordinator: IkeaObegransadLedDataUpdateCoordinator, call: ServiceCall
 ) -> None:
     await coordinator.client.set_schedule(call.data[ATTR_SCHEDULE])
-    await coordinator.async_request_refresh()
+    await coordinator.async_command_done()
 
 
 async def _start_schedule(
@@ -177,7 +177,7 @@ async def _start_schedule(
     call: ServiceCall,  # noqa: ARG001
 ) -> None:
     await coordinator.client.start_schedule()
-    await coordinator.async_request_refresh()
+    await coordinator.async_command_done()
 
 
 async def _stop_schedule(
@@ -185,7 +185,7 @@ async def _stop_schedule(
     call: ServiceCall,  # noqa: ARG001
 ) -> None:
     await coordinator.client.stop_schedule()
-    await coordinator.async_request_refresh()
+    await coordinator.async_command_done()
 
 
 async def _clear_schedule(
@@ -193,7 +193,7 @@ async def _clear_schedule(
     call: ServiceCall,  # noqa: ARG001
 ) -> None:
     await coordinator.client.clear_schedule()
-    await coordinator.async_request_refresh()
+    await coordinator.async_command_done()
 
 
 async def _rotate_display(

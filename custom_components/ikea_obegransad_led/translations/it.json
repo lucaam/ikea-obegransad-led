@@ -34,6 +34,24 @@
       "reconfigure_successful": "La lampada è stata riconfigurata."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Aggiornamenti del firmware",
+        "description": "La scheda viene riconosciuta dalle build ufficiali del firmware; per altre build sceglila qui. Nome utente e password OTA sono OTA_USERNAME e OTA_PASSWORD del firmware (include/secrets.h).",
+        "data": {
+          "board": "Scheda",
+          "ota_username": "Nome utente OTA",
+          "ota_password": "Password OTA"
+        },
+        "data_description": {
+          "board": "La build installata dall'aggiornamento del firmware. Solo le schede ESP32 si aggiornano via rete.",
+          "ota_username": "Predefinito del firmware: admin.",
+          "ota_password": "Predefinita del firmware: ikea-led-wall."
+        }
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "schedule_active": {
@@ -117,6 +135,14 @@
       },
       "weather_location": {
         "name": "Località meteo"
+      },
+      "chip": {
+        "name": "Chip"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware"
       }
     }
   },
@@ -141,6 +167,27 @@
     },
     "empty_message": {
       "message": "Indica un messaggio, un grafico o entrambi."
+    },
+    "firmware_releases_unavailable": {
+      "message": "Impossibile leggere le release del firmware da GitHub: riprova più tardi."
+    },
+    "board_unknown": {
+      "message": "La scheda della lampada non è nota: sceglila nelle opzioni dell'integrazione."
+    },
+    "board_not_updatable": {
+      "message": "La scheda {board} (ESP8266) non si aggiorna via rete: le impostazioni Wi-Fi sono compilate nel firmware."
+    },
+    "firmware_not_found": {
+      "message": "La release {version} non ha una build per la scheda {board}."
+    },
+    "firmware_too_large": {
+      "message": "Il firmware ({size} byte) non entra nello spazio della lampada ({space} byte)."
+    },
+    "ota_auth_failed": {
+      "message": "La lampada ha rifiutato nome utente o password OTA: impostali nelle opzioni dell'integrazione."
+    },
+    "firmware_failed": {
+      "message": "L'aggiornamento del firmware non è riuscito: {error}"
     }
   },
   "selector": {
@@ -148,6 +195,18 @@
       "options": {
         "right": "Destra (senso orario)",
         "left": "Sinistra (senso antiorario)"
+      }
+    },
+    "board": {
+      "options": {
+        "auto": "Rileva dal firmware",
+        "esp32dev": "ESP32 DevKit (esp32dev)",
+        "esp32-wemos": "Wemos ESP32 (ESP32-wemos)",
+        "esp32c3": "ESP32-C3 (esp32c3)",
+        "esp32s3": "ESP32-S3 (esp32s3)",
+        "nodemcuv2": "ESP8266 NodeMCU v2 (nodemcuv2)",
+        "d1_mini": "ESP8266 Wemos D1 mini (d1_mini)",
+        "d1_mini_pro-ota": "ESP8266 Wemos D1 mini Pro (d1_mini_pro-ota)"
       }
     }
   },

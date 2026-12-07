@@ -34,6 +34,24 @@
       "reconfigure_successful": "The lamp was reconfigured."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Firmware updates",
+        "description": "The board is detected from official firmware builds; choose it for other builds. The OTA user name and password are OTA_USERNAME and OTA_PASSWORD of the firmware (include/secrets.h).",
+        "data": {
+          "board": "Board",
+          "ota_username": "OTA user name",
+          "ota_password": "OTA password"
+        },
+        "data_description": {
+          "board": "The build installed by the firmware update. Only ESP32 boards can be updated over the air.",
+          "ota_username": "Default of the firmware: admin.",
+          "ota_password": "Default of the firmware: ikea-led-wall."
+        }
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "schedule_active": {
@@ -117,6 +135,14 @@
       },
       "weather_location": {
         "name": "Weather Location"
+      },
+      "chip": {
+        "name": "Chip"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Firmware"
       }
     }
   },
@@ -141,6 +167,27 @@
     },
     "empty_message": {
       "message": "Give a message, a graph or both."
+    },
+    "firmware_releases_unavailable": {
+      "message": "The firmware releases could not be read from GitHub: try again later."
+    },
+    "board_unknown": {
+      "message": "The board of the lamp is not known: choose it in the options of the integration."
+    },
+    "board_not_updatable": {
+      "message": "The {board} board (ESP8266) cannot be updated over the air: its Wi-Fi settings are compiled into the firmware."
+    },
+    "firmware_not_found": {
+      "message": "Release {version} has no build for the {board} board."
+    },
+    "firmware_too_large": {
+      "message": "The firmware ({size} bytes) does not fit in the space of the lamp ({space} bytes)."
+    },
+    "ota_auth_failed": {
+      "message": "The lamp refused the OTA user name or password: set them in the options of the integration."
+    },
+    "firmware_failed": {
+      "message": "The firmware update failed: {error}"
     }
   },
   "selector": {
@@ -148,6 +195,18 @@
       "options": {
         "right": "Right (clockwise)",
         "left": "Left (counter-clockwise)"
+      }
+    },
+    "board": {
+      "options": {
+        "auto": "Detect from the firmware",
+        "esp32dev": "ESP32 DevKit (esp32dev)",
+        "esp32-wemos": "Wemos ESP32 (ESP32-wemos)",
+        "esp32c3": "ESP32-C3 (esp32c3)",
+        "esp32s3": "ESP32-S3 (esp32s3)",
+        "nodemcuv2": "ESP8266 NodeMCU v2 (nodemcuv2)",
+        "d1_mini": "ESP8266 Wemos D1 mini (d1_mini)",
+        "d1_mini_pro-ota": "ESP8266 Wemos D1 mini Pro (d1_mini_pro-ota)"
       }
     }
   },

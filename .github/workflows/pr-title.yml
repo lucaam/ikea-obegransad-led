@@ -4,7 +4,9 @@ name: PR title
 # and that commit decides what the release workflow publishes (feat: minor,
 # fix: patch, ...). The title is linted with the commitlint configuration
 # used for local commits (commitlint.config.mjs), and the job summary tells
-# what merging the pull request releases.
+# what merging the pull request releases. A breaking change (`!` in the
+# title) needs a `BREAKING CHANGE:` paragraph in the description: the
+# release notes show it.
 on:
   pull_request:
     types: [opened, edited, reopened, synchronize]
@@ -55,7 +57,8 @@ jobs:
       - name: What merging releases
         env:
           TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
         run: |
-          impact="$(python scripts/release/version.py check-title "$TITLE")"
-          echo "$impact"
-          echo "$impact" >> "$GITHUB_STEP_SUMMARY"
+          printf '%s' "$BODY" > "$RUNNER_TEMP/description.md"
+          python scripts/release/version.py check-title "$TITLE" \
+            --body-file "$RUNNER_TEMP/description.md" | tee -a "$GITHUB_STEP_SUMMARY"

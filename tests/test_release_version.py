@@ -687,3 +687,154 @@ def test_the_script_runs_standalone(repo):
 
     assert result.returncode == 0, result.stderr
     assert "**release v0.1.0**" in result.stdout
+
+
+# ---------------------------------------------------------------------------
+# Notes of breaking changes from the pull request description
+# ---------------------------------------------------------------------------
+PR_BODY = (
+    "Adds X.\r\n\r\n"
+    "BREAKING CHANGE: what to do:\r\n"
+    "- create the helper\r\n"
+    "- update the automations that compare the\r\n"
+    "  status\r\n\r\n"
+    "More text."
+)
+
+
+def test_list_items_of_breaking_change_footers_keep_their_lines():
+    parsed = change(f"feat!: x\n\n{PR_BODY}")
+
+    expected = (
+        "what to do:\n- create the helper\n"
+        "- update the automations that compare the status"
+    )
+    assert parsed.notes == (expected,)
+    notes = rv.render_notes(plan([f"feat!: x\n\n{PR_BODY}"]))
+    assert "  what to do:\n  - create the helper\n  - update the" in notes
+
+
+def test_breaking_changes_get_the_notes_of_their_pull_request():
+    result = plan(
+        [
+            "feat!: squashed (#7)",
+            "fix: other (#8)",
+            "feat!: with footer\n\nBREAKING CHANGE: y",
+        ]
+    )
+    asked = []
+
+    def fetch(number):
+        asked.append(number)
+        return PR_BODY
+
+    updated, warnings = rv.with_pull_request_notes(result, fetch)
+
+    assert asked == [7]  # only breaking changes without notes, with a PR
+    assert warnings == []
+    assert updated.changes[0].notes[0].startswith("what to do:")
+    assert updated.changes[2].notes == ("y",)
+
+
+def test_an_unreadable_pull_request_leaves_the_change_without_notes():
+    def fetch(number):
+        msg = "HTTP Error 404"
+        raise OSError(msg)
+
+    updated, warnings = rv.with_pull_request_notes(plan(["feat!: x (#7)"]), fetch)
+
+    assert updated.changes[0].notes == ()
+    assert warnings == ["cannot read the description of #7: HTTP Error 404"]
+
+
+def test_pull_request_body(monkeypatch):
+    seen = {}
+
+    class Response:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def read(self, *args):
+            return b'{"body": "BREAKING CHANGE: z"}'
+
+    def urlopen(request, timeout):
+        seen["url"] = request.full_url
+        seen["auth"] = request.get_header("Authorization")
+        return Response()
+
+    monkeypatch.setattr(rv.urllib.request, "urlopen", urlopen)
+
+    assert rv.pull_request_body("o/r", 7, token="t") == "BREAKING CHANGE: z"
+    assert seen == {
+        "url": "https://api.github.com/repos/o/r/pulls/7",
+        "auth": "Bearer t",
+    }
+    rv.pull_request_body("o/r", 7, token=None)
+    assert seen["auth"] is None
+    with pytest.raises(rv.ReleaseError, match="not an HTTPS API URL"):
+        rv.pull_request_body("o/r", 7, token=None, api_url="http://example.com")
+
+
+@pytest.mark.parametrize(
+    ("title", "body", "ok"),
+    [
+        ("feat!: x", PR_BODY, True),
+        ("feat!: x", "No footer here.", False),
+        ("feat!: x", None, True),  # no description given: title only
+        ("feat: x", "", True),
+        ("nope", PR_BODY, False),
+    ],
+)
+def test_check_pull_request(title, body, ok):
+    assert rv.check_pull_request(title, body)[0] is ok
+
+
+def test_check_title_command_with_a_body(tmp_path, capsys):
+    body = tmp_path / "body.md"
+    body.write_text("Nothing to do.", encoding="utf-8")
+
+    assert rv.main(["check-title", "feat!: x", "--body-file", str(body)]) == 1
+    assert "needs a paragraph starting with `BREAKING CHANGE: `" in (
+        capsys.readouterr().err
+    )
+    body.write_text(PR_BODY, encoding="utf-8")
+    assert rv.main(["check-title", "feat!: x", "--body-file", str(body)]) == 0
+
+
+def test_plan_command_with_pull_request_notes(repo, tmp_path, monkeypatch, capsys):
+    repo.commit("feat: a")
+    repo.tag("v0.6.0")
+    repo.commit("feat!: b (#9)")
+    notes = tmp_path / "notes.md"
+    calls = []
+
+    def body(repository, number, *, token, api_url):
+        calls.append((repository, number, token, api_url))
+        return PR_BODY
+
+    monkeypatch.setattr(rv, "pull_request_body", body)
+    monkeypatch.setenv("GH_TOKEN", "secret")
+    monkeypatch.delenv("GITHUB_API_URL", raising=False)
+    args = ["plan", "--repo", str(repo.root), "--notes-file", str(notes), "--pr-notes"]
+
+    assert rv.main([*args, "--github-repository", "o/r"]) == 0
+    assert calls == [("o/r", 9, "secret", "https://api.github.com")]
+    assert "  - create the helper" in notes.read_text(encoding="utf-8")
+
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    monkeypatch.setattr(rv, "default_repo_url", lambda: None)
+    assert rv.main(args) == 1
+    assert "--pr-notes needs --github-repository" in capsys.readouterr().err
+
+
+def test_warnings_are_annotations_in_github_actions(monkeypatch, capsys):
+    monkeypatch.setenv("GITHUB_ACTIONS", "true")
+
+    rv._warning("careful")
+
+    captured = capsys.readouterr()
+    assert captured.out == "::warning::careful\n"
+    assert captured.err == "warning: careful\n"

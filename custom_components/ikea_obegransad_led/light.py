@@ -97,6 +97,7 @@ class IkeaObegransadLedLight(IkeaObegransadLedEntity, LightEntity):
     async def async_turn_on(self, **kwargs: Any) -> None:
         """Turn on, optionally with a brightness and/or a plugin."""
         client = self.coordinator.client
+        changed: dict[str, Any] = {}
         if (effect := kwargs.get(ATTR_EFFECT)) is not None:
             plugin_id = self.coordinator.plugins.get(effect)
             if plugin_id is None:
@@ -106,20 +107,25 @@ class IkeaObegransadLedLight(IkeaObegransadLedEntity, LightEntity):
                     translation_placeholders={"effect": effect},
                 )
             await client.set_plugin(plugin_id)
+            changed["plugin"] = plugin_id
         brightness = kwargs.get(ATTR_BRIGHTNESS)
         if brightness is None and not self.coordinator.brightness:
             brightness = self._last_brightness
         if brightness is not None:
             await client.set_brightness(brightness)
+            changed |= {"brightness": brightness, "baseBrightness": brightness}
         if self.coordinator.supports_power and not self.coordinator.data["power"]:
             await client.set_power(on=True)
-        await self.coordinator.async_request_refresh()
+            changed["power"] = True
+        await self.coordinator.async_command_done(changed)
 
     @raise_on_error
     async def async_turn_off(self, **kwargs: Any) -> None:  # noqa: ARG002
         """Turn off: power off the display, or brightness 0 on old firmware."""
         if self.coordinator.supports_power:
             await self.coordinator.client.set_power(on=False)
+            changed: dict[str, Any] = {"power": False}
         else:
             await self.coordinator.client.set_brightness(0)
-        await self.coordinator.async_request_refresh()
+            changed = {"brightness": 0, "baseBrightness": 0}
+        await self.coordinator.async_command_done(changed)

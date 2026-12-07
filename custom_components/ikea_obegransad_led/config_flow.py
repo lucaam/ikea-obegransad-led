@@ -4,18 +4,38 @@ import logging
 from typing import Any
 
 import voluptuous as vol
-from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlow,
+)
 from homeassistant.const import CONF_HOST
+from homeassistant.core import callback
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.selector import (
+    SelectSelector,
+    SelectSelectorConfig,
+    SelectSelectorMode,
+    TextSelector,
+    TextSelectorConfig,
+    TextSelectorType,
+)
 
 from .api import IkeaObegransadLedApiClient, IkeaObegransadLedError
 from .const import (
+    CONF_BOARD,
+    CONF_OTA_PASSWORD,
+    CONF_OTA_USERNAME,
     CONF_WEATHER_LOCATION,
     DEFAULT_HOST,
+    DEFAULT_OTA_PASSWORD,
+    DEFAULT_OTA_USERNAME,
     DOMAIN,
     ENTRY_VERSION,
     MESSAGE_PLUGIN,
 )
+from .firmware import BOARDS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -26,12 +46,35 @@ USER_SCHEMA = vol.Schema(
     }
 )
 RECONFIGURE_SCHEMA = vol.Schema({vol.Required(CONF_HOST): str})
+#: Board option meaning "tell it from the firmware".
+BOARD_AUTO = "auto"
+OPTIONS_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_BOARD, default=BOARD_AUTO): SelectSelector(
+            SelectSelectorConfig(
+                options=[BOARD_AUTO, *BOARDS],
+                mode=SelectSelectorMode.DROPDOWN,
+                translation_key="board",
+            )
+        ),
+        vol.Required(CONF_OTA_USERNAME, default=DEFAULT_OTA_USERNAME): str,
+        vol.Required(CONF_OTA_PASSWORD, default=DEFAULT_OTA_PASSWORD): TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD)
+        ),
+    }
+)
 
 
 class IkeaObegransadLedFlowHandler(ConfigFlow, domain=DOMAIN):
     """Config flow of the IKEA OBEGRÄNSAD Led integration."""
 
     VERSION = ENTRY_VERSION
+
+    @staticmethod
+    @callback
+    def async_get_options_flow(config_entry: ConfigEntry) -> OptionsFlow:  # noqa: ARG004
+        """The options: board and OTA credentials."""
+        return IkeaObegransadLedOptionsFlow()
 
     async def _async_validate(self, host: str) -> dict[str, str]:
         """Errors of the form for ``host`` (empty: the lamp answered)."""
@@ -105,4 +148,23 @@ class IkeaObegransadLedFlowHandler(ConfigFlow, domain=DOMAIN):
             ),
             description_placeholders={"host_example": DEFAULT_HOST},
             errors=errors,
+        )
+
+
+class IkeaObegransadLedOptionsFlow(OptionsFlow):
+    """Board of the lamp and credentials of its firmware updates."""
+
+    async def async_step_init(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Show and save the options."""
+        if user_input is not None:
+            options = dict(user_input)
+            if options.get(CONF_BOARD) == BOARD_AUTO:
+                options.pop(CONF_BOARD)
+            return self.async_create_entry(data=options)
+        current = {CONF_BOARD: BOARD_AUTO, **self.config_entry.options}
+        return self.async_show_form(
+            step_id="init",
+            data_schema=self.add_suggested_values_to_schema(OPTIONS_SCHEMA, current),
         )
