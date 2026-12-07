@@ -1,0 +1,56 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": [
+    "Every merge to main is released by .github/workflows/release.yml according to its Conventional Commit type.",
+    "The integration has no runtime dependency of its own (manifest.json: requirements []), so every update here is tooling:",
+    "chore(deps) for the test and lint tools, ci(deps) for GitHub Actions; neither releases anything.",
+    "The minimum Home Assistant of the tests (requirements-test-min.txt) follows hacs.json and is raised by hand."
+  ],
+  "extends": [
+    "config:recommended",
+    ":semanticCommits",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "timezone": "Europe/Rome",
+  "pre-commit": {
+    "enabled": true
+  },
+  "packageRules": [
+    {
+      "description": "Tooling by default: chore(deps), no release",
+      "matchPackageNames": ["*"],
+      "semanticCommitType": "chore",
+      "semanticCommitScope": "deps"
+    },
+    {
+      "description": "GitHub Actions: ci(deps), no release",
+      "matchFileNames": [".github/workflows/**"],
+      "semanticCommitType": "ci"
+    },
+    {
+      "description": "The oldest Home Assistant the tests run against: raised by hand, together with homeassistant in hacs.json",
+      "matchFileNames": ["requirements-test-min.txt"],
+      "enabled": false
+    },
+    {
+      "description": "Test and lint tools (requirements, pre-commit hooks, commitlint): one weekly pull request",
+      "matchFileNames": ["requirements-*.txt", ".pre-commit-config.yaml", "package.json"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "dev tools",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "ruff is pinned twice (requirements-lint.txt and .pre-commit-config.yaml): always updated together",
+      "matchPackageNames": ["ruff", "astral-sh/ruff-pre-commit"],
+      "groupName": "ruff",
+      "schedule": ["* 0-5 * * 1"]
+    },
+    {
+      "description": "GitHub Actions: one weekly pull request for the non-major updates",
+      "matchFileNames": [".github/workflows/**"],
+      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "groupName": "CI",
+      "schedule": ["* 0-5 * * 1"]
+    }
+  ]
+}

@@ -1,0 +1,249 @@
+name: CI
+
+# Every check a change must pass, defined once:
+#   - on pull requests: the job names are the required status checks of the
+#     `main` ruleset (rename a job only together with the ruleset);
+#   - on every push to main, called by release.yml as the release gate;
+#   - every Monday, so that a new hassfest or HACS rule shows up before the
+#     next release needs it.
+# The release dry run runs on pull requests only.
+on:
+  pull_request:
+  workflow_call:
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  # A new push to a pull request cancels the run of the previous one. Called
+  # from release.yml: one group per run (release.yml serializes releases).
+  group: ci-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    # bash -eo pipefail
+    shell: bash
+
+env:
+  PYTHON_VERSION: "3.14"
+  # Version of the dry-run zip when the pull request releases nothing.
+  DRY_RUN_VERSION: 0.0.1
+
+jobs:
+  # Required status checks "Tests (latest Home Assistant)" and "Tests
+  # (minimum Home Assistant)": the test suite (100% coverage) against the
+  # newest Home Assistant and against the oldest one hacs.json allows.
+  tests:
+    name: Tests (${{ matrix.name }} Home Assistant)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: latest
+            python: "3.14"
+            requirements: requirements-test.txt
+          - name: minimum
+            python: "3.13"
+            requirements: requirements-test-min.txt
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: ${{ matrix.requirements }}
+
+      - name: Install dependencies
+        env:
+          REQUIREMENTS: ${{ matrix.requirements }}
+        run: python -m pip install -r "$REQUIREMENTS"
+
+      - name: Run tests
+        run: python -m pytest -q
+
+  python-lint:
+    name: Python linters
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-lint.txt
+
+      - name: Install the linters
+        run: python -m pip install -r requirements-lint.txt
+
+      - name: Cache pre-commit environments
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      # Every hook of .pre-commit-config.yaml (all pinned there) except the
+      # workflow checks, which "GitHub Actions linter (actionlint)" runs.
+      - name: Pre-commit hooks (all files)
+        env:
+          SKIP: actionlint,check-github-workflows,check-github-workflows-require-timeout,check-renovate,zizmor
+        run: pre-commit run --all-files --show-diff-on-failure
+
+  workflows-lint:
+    name: GitHub Actions linter (actionlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        id: python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: requirements-lint.txt
+
+      - name: Install the linters
+        run: python -m pip install -r requirements-lint.txt
+
+      - name: Cache pre-commit environments
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/pre-commit
+          key: pre-commit-${{ runner.os }}-${{ steps.python.outputs.python-version }}-${{ hashFiles('.pre-commit-config.yaml') }}
+
+      # Pinned in .pre-commit-config.yaml: actionlint (with shellcheck for the
+      # run: scripts), the workflow and Renovate JSON schemas, a timeout on
+      # every job and the zizmor security audits.
+      - name: actionlint, schemas and zizmor
+        run: |
+          for hook in actionlint check-github-workflows check-github-workflows-require-timeout check-renovate zizmor; do
+            pre-commit run "$hook" --all-files --show-diff-on-failure
+          done
+
+  # Manifest, translations, services and icons, as Home Assistant validates
+  # them (the hassfest image is always the latest one).
+  hassfest:
+    name: Hassfest
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run hassfest
+        uses: home-assistant/actions/hassfest@07f46fd2e19967768b5fd3000f91f857452b767c # 2026.11.0
+
+  # hacs.json, the repository settings HACS needs and the brand images:
+  # passing is required to be in the catalog of HACS and the Marketplace.
+  hacs:
+    name: HACS validation
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run the HACS action
+        uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
+        with:
+          category: integration
+          # No comment on the pull request (it would need write access).
+          comment: "false"
+
+  # The release rehearsed on pull requests (release.yml only runs on main):
+  # the plan and the zip, built by the same scripts as the release. The zip
+  # is uploaded as the "release-dry-run" artifact, to try the pull request in
+  # a Home Assistant. Nothing is published.
+  release-dry-run:
+    name: Release dry run
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout (every commit and tag)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      # On the merge of the pull request into main, so the tags of main are
+      # in its history. (The "commitlint" check tells what the squash merge
+      # releases: this plan counts every commit of the branch.) A re-run of
+      # an old check reuses the old merge commit, so the current main is
+      # added as a second parent.
+      - name: Plan the release (dry run)
+        id: plan
+        env:
+          GIT_AUTHOR_NAME: release dry run
+          GIT_AUTHOR_EMAIL: dry-run@invalid
+          GIT_COMMITTER_NAME: release dry run
+          GIT_COMMITTER_EMAIL: dry-run@invalid
+        run: |
+          ref="$(git commit-tree "HEAD^{tree}" -p HEAD -p origin/main -m 'release dry run')"
+          python scripts/release/version.py plan --ref "$ref" \
+            --asset "$(jq -r .filename hacs.json)" \
+            --github-output "$GITHUB_OUTPUT" --summary-file "$GITHUB_STEP_SUMMARY"
+
+      - name: Build the zip as the release does
+        id: package
+        env:
+          PLANNED: ${{ steps.plan.outputs.version }}
+        run: |
+          version="${PLANNED:-$DRY_RUN_VERSION}"
+          python scripts/release/package.py --version "$version" --output "$RUNNER_TEMP/dist"
+          zip="$RUNNER_TEMP/dist/$(jq -r .filename hacs.json)"
+          mkdir "$RUNNER_TEMP/extracted"
+          unzip -q "$zip" -d "$RUNNER_TEMP/extracted"
+          jq -e --arg version "$version" '.version == $version' "$RUNNER_TEMP/extracted/manifest.json"
+          grep -qx "VERSION: Final = \"$version\"" "$RUNNER_TEMP/extracted/const.py"
+          echo "zip=$zip" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the zip
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-dry-run
+          path: ${{ steps.package.outputs.zip }}
+          if-no-files-found: error
+          retention-days: 7

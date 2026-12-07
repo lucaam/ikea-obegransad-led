@@ -1,105 +1,108 @@
-# Contribution guidelines
+# Contributing
 
-Contributing to this project should be as easy and transparent as possible, whether it's:
+Thanks for contributing to `ikea-obegransad-led`. Bugs and ideas go to the
+[issues](https://github.com/lucaam/ikea-obegransad-led/issues); changes come
+as pull requests. Contributions are licensed under the MIT License of the
+project.
 
-- Reporting a bug
-- Discussing the current state of the code
-- Submitting a fix
-- Proposing new features
+## Development environment
 
-## Github is used for everything
-
-Github is used to host code, to track issues and feature requests, as well as accept pull requests.
-
-Pull requests are the best way to propose changes to the codebase.
-
-1. Fork the repo and create your branch from `master`.
-2. If you've changed something, update the documentation.
-3. Make sure your code lints (using black).
-4. Test you contribution.
-5. Issue that pull request!
-
-## Any contributions you make will be under the MIT Software License
-
-In short, when you submit code changes, your submissions are understood to be under the same [MIT License](http://choosealicense.com/licenses/mit/) that covers the project. Feel free to contact the maintainers if that's a concern.
-
-## Report bugs using Github's [issues](../../issues)
-
-GitHub issues are used to track public bugs.
-Report a bug by [opening a new issue](../../issues/new/choose); it's that easy!
-
-## Write bug reports with detail, background, and sample code
-
-**Great Bug Reports** tend to have:
-
-- A quick summary and/or background
-- Steps to reproduce
-  - Be specific!
-  - Give sample code if you can.
-- What you expected would happen
-- What actually happens
-- Notes (possibly including why you think this might be happening, or stuff you tried that didn't work)
-
-People _love_ thorough bug reports. I'm not even kidding.
-
-## Use a Consistent Coding Style
-
-Use [black](https://github.com/ambv/black) and [prettier](https://prettier.io/)
-to make sure the code follows the style.
-
-Or use the `pre-commit` settings implemented in this repository
-(see deicated section below).
-
-## Test your code modification
-
-This custom component is based on [integration_blueprint template](https://github.com/custom-components/integration_blueprint).
-
-It comes with development environment in a container, easy to launch
-if you use Visual Studio Code. With this container you will have a stand alone
-Home Assistant instance running and already configured with the included
-[`.devcontainer/configuration.yaml`](./.devcontainer/configuration.yaml)
-file.
-
-You can use the `pre-commit` settings implemented in this repository to have
-linting tool checking your contributions (see deicated section below).
-
-You should also verify that existing [tests](./tests) are still working
-and you are encouraged to add new ones.
-You can run the tests using the following commands from the root folder:
+Requirements: Python 3.14 (3.13 for the tests against the oldest supported
+Home Assistant), git, and optionally Node.js for commitlint (pre-commit
+installs actionlint, shellcheck and zizmor by itself).
 
 ```bash
-# Create a virtual environment
-python3 -m venv venv
-source venv/bin/activate
-# Install requirements
-pip install -r requirements_test.txt
-# Run tests and get a summary of successes/failures and code coverage
-pytest --durations=10 --cov-report term-missing --cov=custom_components.ikea_obegransad_led tests
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements-dev.txt
+npm ci                                    # commitlint (optional)
+pre-commit install --hook-type pre-commit --hook-type pre-push --hook-type commit-msg
 ```
 
-If any of the tests fail, make the necessary changes to the tests as part of
-your changes to the integration.
+The integration is `custom_components/ikea_obegransad_led/`:
 
-## Pre-commit
+| File | What |
+| --- | --- |
+| `api.py`, `websocket.py` | REST and WebSocket clients of the firmware (raise `IkeaObegransadLedError`) |
+| `coordinator.py` | The state: `/api/info` polled every 30 s, WebSocket info events merged in |
+| `entity.py` | Base entity (device info, unique id) and `raise_on_error` |
+| `services.py` | The service actions, registered once for every lamp |
+| `config_flow.py`, `__init__.py` | Setup, reconfiguration, migration of old entries |
+| `translations/*.json`, `icons.json`, `services.yaml` | Texts (`en.json` is the source), icons, action fields |
+| `brand/` | Icons shown by Home Assistant 2026.3+ (`python scripts/brand_icon.py`) |
 
-You can use the [pre-commit](https://pre-commit.com/) settings included in the
-repostory to have code style and linting checks.
+## Tests
 
-With `pre-commit` tool already installed,
-activate the settings of the repository:
-
-```console
-$ pre-commit install
+```bash
+python -m pytest -q
 ```
 
-Now the pre-commit tests will be done every time you commit.
+The tests use no network and no lamp (the firmware is mocked), and need
+100% line and branch coverage. CI runs them twice: against the latest
+Home Assistant (`requirements-test.txt`) and against the oldest one
+`hacs.json` allows (`requirements-test-min.txt`, Python 3.13):
 
-You can run the tests on all repository file with the command:
-
-```console
-$ pre-commit run --all-files
+```bash
+python3.13 -m venv .venv-min && .venv-min/bin/pip install -r requirements-test-min.txt
+.venv-min/bin/python -m pytest -q
 ```
 
-## License
+Every new feature or fix comes with its tests. `tests/test_metadata.py` keeps
+the services, translations (every language has every English key), icons,
+brand images and versions consistent.
 
-By contributing, you agree that your contributions will be licensed under its MIT License.
+## Code style
+
+- `ruff` with every rule (`.ruff.toml`, Python 3.12 syntax: the oldest one
+  Home Assistant 2024.12 runs on) and `ruff format`. The ruff version is
+  pinned in `requirements-lint.txt` and `.pre-commit-config.yaml`: update
+  them together.
+- Talk to the lamp only through `api.py` / `websocket.py`; report failures
+  to the user with `HomeAssistantError` (translated: `exceptions` in
+  `translations/en.json`), not just a log line.
+- No new runtime requirement unless Home Assistant lacks it (`requirements`
+  in `manifest.json` stays empty).
+- Never change the unique id of an entity: they are in the registry of every
+  installation.
+- User texts go to `translations/en.json` and, translated, to the other
+  languages.
+
+```bash
+pre-commit run --all-files
+```
+
+## Conventional Commits
+
+Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/)
+(commitlint, `commitlint.config.mjs`). Pull requests are **squash-merged**:
+the commit that lands on `main` is the **title of the pull request**, which
+the `commitlint` check lints and which decides the automatic release:
+
+- `feat: ...` → minor release
+- `fix: ...`, `perf: ...`, `revert: ...`, `build(deps): ...` → patch
+- breaking change: `feat!: ...` (the `!` in the title) or a
+  `BREAKING CHANGE: ...` footer → major (minor while the version is `0.y.z`)
+- `refactor:`, `docs:`, `test:`, `chore:`, `ci:`, `style:` → no release (they
+  ship with the next one)
+
+The summary of the `commitlint` check says what the pull request releases;
+`python scripts/release/version.py check-title "<title>"` does the same
+locally. `scripts/commit-msg-fix.sh` (the `commit-msg` hook) shortens headers
+over 120 characters and runs commitlint.
+
+## CI
+
+| Workflow | When | What |
+| --- | --- | --- |
+| `ci.yml` | pull requests; on `main` called by `release.yml`; every Monday | tests (latest and minimum Home Assistant), pre-commit, actionlint + zizmor, hassfest, HACS validation; on pull requests the release dry run (plan and zip, uploaded as the `release-dry-run` artifact to try the change in a Home Assistant) |
+| `pr-title.yml` | pull requests | the title (job `commitlint`) and what merging releases |
+| `release.yml` | push to `main`, manual run | the checks of `ci.yml`, then version, zip, tag and GitHub release ([RELEASE.md](RELEASE.md)) |
+
+Actions are pinned by commit SHA and every job declares only the permissions
+it uses. Renovate keeps the tools, hooks and actions up to date.
+
+## Release
+
+Automatic: every merge to `main` with a releasable commit publishes the zip,
+the tag and the GitHub release, with no manual step. Details in
+[RELEASE.md](RELEASE.md).

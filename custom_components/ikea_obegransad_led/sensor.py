@@ -1,506 +1,165 @@
-"""
-Sensor platform for IKEA OBEGRÄNSAD LED.
+"""Sensors: rotation, brightness, plugin, status, schedule and diagnostics."""
 
-This module provides sensors for the IKEA OBEGRÄNSAD LED integration.
-
-Sensors provided:
-- Rotation: Current display rotation (0°, 90°, 180°, 270°)
-- Brightness: Current brightness as percentage (0-100%)
-- Active Plugin: Currently active plugin name
-- Status: Device status (NONE, WSBINARY, UPDATE, LOADING)
-- Schedule Count: Number of scheduled items
-- WiFi Signal: WiFi signal strength (dBm) - Diagnostic
-- Uptime: Device uptime in seconds - Diagnostic
-- Free Memory: Free heap memory in bytes - Diagnostic
-- IP Address: Device IP address - Diagnostic
-- MAC Address: Device MAC address - Diagnostic
-
-Classes:
-    IkeaObegransadRotationSensor: Sensor for display rotation.
-    IkeaObegransadBrightnessSensor: Sensor for brightness percentage.
-    IkeaObegransadActivePluginSensor: Sensor for active plugin name.
-    IkeaObegransadStatusSensor: Sensor for device status.
-    IkeaObegransadScheduleCountSensor: Sensor for schedule item count.
-    IkeaObegransadWifiSignalSensor: Diagnostic sensor for WiFi signal strength.
-    IkeaObegransadUptimeSensor: Diagnostic sensor for device uptime.
-    IkeaObegransadFreeMemorySensor: Diagnostic sensor for free memory.
-    IkeaObegransadIpAddressSensor: Diagnostic sensor for IP address.
-    IkeaObegransadMacAddressSensor: Diagnostic sensor for MAC address.
-
-Functions:
-    async_setup_entry: Sets up the sensor platform.
-"""
-
-import logging
 from collections.abc import Callable
+from dataclasses import dataclass
+from typing import Any
 
 from homeassistant.components.sensor import (
     SensorDeviceClass,
     SensorEntity,
+    SensorEntityDescription,
     SensorStateClass,
 )
-from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import (
+    PERCENTAGE,
+    SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+    EntityCategory,
+    UnitOfInformation,
+    UnitOfTime,
+)
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import EntityCategory
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
-
-from .const import CONF_HOST, DOMAIN, VERSION
-
-_LOGGER: logging.Logger = logging.getLogger(__package__)
-
-# Rotation mapping
-ROTATION_MAP = {0: "0°", 1: "90°", 2: "180°", 3: "270°"}
-
-
-class IkeaObegransadRotationSensor(CoordinatorEntity, SensorEntity):
-    """Sensor for display rotation."""
-
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:screen-rotation"
-    _attr_translation_key = "rotation"
-
-    def __init__(self, coordinator: CoordinatorEntity, entry: ConfigEntry) -> None:
-        """Initialize the rotation sensor."""
-        super().__init__(coordinator)
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_rotation"
-        self._attr_name = "Rotation"
-
-    @property
-    def native_value(self) -> str:
-        """Return the current rotation."""
-        return ROTATION_MAP.get(self.coordinator.rotation, "Unknown")
-
-    @property
-    def device_info(self) -> dict:
-        """Return device information."""
-        return {
-            "identifiers": {(DOMAIN, self.entry.entry_id)},
-            "name": "Ikea OBEGRÄNSAD LED Wall Light",
-            "manufacturer": "IKEA",
-            "model": "OBEGRÄNSAD LED Wall Light",
-            "sw_version": VERSION,
-            "configuration_url": f"http://{self.entry.data[CONF_HOST]}",
-        }
-
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        _LOGGER.debug("Rotation sensor update: %s", self.coordinator.rotation)
-        self.async_write_ha_state()
-
-
-class IkeaObegransadBrightnessSensor(CoordinatorEntity, SensorEntity):
-    """Sensor for brightness percentage."""
-
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:brightness-6"
-    _attr_translation_key = "brightness"
-    _attr_native_unit_of_measurement = "%"
-    _attr_state_class = SensorStateClass.MEASUREMENT
-
-    def __init__(self, coordinator: CoordinatorEntity, entry: ConfigEntry) -> None:
-        """Initialize the brightness sensor."""
-        super().__init__(coordinator)
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_brightness"
-        self._attr_name = "Brightness"
-
-    @property
-    def native_value(self) -> int:
-        """Return brightness as percentage (0-100)."""
-        return round(self.coordinator.brightness * 100 / 255)
-
-    @property
-    def device_info(self) -> dict:
-        """Return device information."""
-        return {
-            "identifiers": {(DOMAIN, self.entry.entry_id)},
-            "name": "Ikea OBEGRÄNSAD LED Wall Light",
-            "manufacturer": "IKEA",
-            "model": "OBEGRÄNSAD LED Wall Light",
-            "sw_version": VERSION,
-            "configuration_url": f"http://{self.entry.data[CONF_HOST]}",
-        }
-
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        _LOGGER.debug("Brightness sensor update: %s", self.coordinator.brightness)
-        self.async_write_ha_state()
-
-
-class IkeaObegransadActivePluginSensor(CoordinatorEntity, SensorEntity):
-    """Sensor for active plugin name."""
-
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:puzzle"
-    _attr_translation_key = "active_plugin"
-
-    def __init__(self, coordinator: CoordinatorEntity, entry: ConfigEntry) -> None:
-        """Initialize the active plugin sensor."""
-        super().__init__(coordinator)
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_active_plugin"
-        self._attr_name = "Active Plugin"
-
-    @property
-    def native_value(self) -> str | None:
-        """Return the active plugin name."""
-        return self.coordinator.active_effect_name
-
-    @property
-    def device_info(self) -> dict:
-        """Return device information."""
-        return {
-            "identifiers": {(DOMAIN, self.entry.entry_id)},
-            "name": "Ikea OBEGRÄNSAD LED Wall Light",
-            "manufacturer": "IKEA",
-            "model": "OBEGRÄNSAD LED Wall Light",
-            "sw_version": VERSION,
-            "configuration_url": f"http://{self.entry.data[CONF_HOST]}",
-        }
-
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        _LOGGER.debug(
-            "Active plugin sensor update: %s", self.coordinator.active_effect_name
-        )
-        self.async_write_ha_state()
-
-
-class IkeaObegransadStatusSensor(CoordinatorEntity, SensorEntity):
-    """Sensor for device status."""
-
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:information"
-    _attr_translation_key = "status"
-
-    def __init__(self, coordinator: CoordinatorEntity, entry: ConfigEntry) -> None:
-        """Initialize the status sensor."""
-        super().__init__(coordinator)
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_status"
-        self._attr_name = "Status"
-
-    @property
-    def native_value(self) -> str:
-        """Return the device status."""
-        return self.coordinator.status
-
-    @property
-    def device_info(self) -> dict:
-        """Return device information."""
-        return {
-            "identifiers": {(DOMAIN, self.entry.entry_id)},
-            "name": "Ikea OBEGRÄNSAD LED Wall Light",
-            "manufacturer": "IKEA",
-            "model": "OBEGRÄNSAD LED Wall Light",
-            "sw_version": VERSION,
-            "configuration_url": f"http://{self.entry.data[CONF_HOST]}",
-        }
-
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        _LOGGER.debug("Status sensor update: %s", self.coordinator.status)
-        self.async_write_ha_state()
-
-
-class IkeaObegransadScheduleCountSensor(CoordinatorEntity, SensorEntity):
-    """Sensor for schedule item count."""
-
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:calendar-clock"
-    _attr_translation_key = "schedule_count"
-    _attr_native_unit_of_measurement = "items"
-    _attr_state_class = SensorStateClass.MEASUREMENT
-
-    def __init__(self, coordinator: CoordinatorEntity, entry: ConfigEntry) -> None:
-        """Initialize the schedule count sensor."""
-        super().__init__(coordinator)
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_schedule_count"
-        self._attr_name = "Schedule Count"
-
-    @property
-    def native_value(self) -> int:
-        """Return the number of scheduled items."""
-        return len(self.coordinator.schedule)
-
-    @property
-    def device_info(self) -> dict:
-        """Return device information."""
-        return {
-            "identifiers": {(DOMAIN, self.entry.entry_id)},
-            "name": "Ikea OBEGRÄNSAD LED Wall Light",
-            "manufacturer": "IKEA",
-            "model": "OBEGRÄNSAD LED Wall Light",
-            "sw_version": VERSION,
-            "configuration_url": f"http://{self.entry.data[CONF_HOST]}",
-        }
-
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        _LOGGER.debug("Schedule count sensor update: %s", len(self.coordinator.schedule))
-        self.async_write_ha_state()
-
-
-# Diagnostic Sensors
-
-
-class IkeaObegransadWifiSignalSensor(CoordinatorEntity, SensorEntity):
-    """Diagnostic sensor for WiFi signal strength."""
-
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:wifi"
-    _attr_translation_key = "wifi_signal"
-    _attr_device_class = SensorDeviceClass.SIGNAL_STRENGTH
-    _attr_native_unit_of_measurement = "dBm"
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-
-    def __init__(self, coordinator: CoordinatorEntity, entry: ConfigEntry) -> None:
-        """Initialize the WiFi signal sensor."""
-        super().__init__(coordinator)
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_wifi_signal"
-        self._attr_name = "WiFi Signal"
-
-    @property
-    def native_value(self) -> int | None:
-        """Return WiFi signal strength in dBm."""
-        return self.coordinator.wifi_rssi
-
-    @property
-    def device_info(self) -> dict:
-        """Return device information."""
-        return {
-            "identifiers": {(DOMAIN, self.entry.entry_id)},
-            "name": "Ikea OBEGRÄNSAD LED Wall Light",
-            "manufacturer": "IKEA",
-            "model": "OBEGRÄNSAD LED Wall Light",
-            "sw_version": VERSION,
-            "configuration_url": f"http://{self.entry.data[CONF_HOST]}",
-        }
-
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        _LOGGER.debug("WiFi signal sensor update: %s", self.coordinator.wifi_rssi)
-        self.async_write_ha_state()
-
-
-class IkeaObegransadUptimeSensor(CoordinatorEntity, SensorEntity):
-    """Diagnostic sensor for device uptime."""
-
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:clock-outline"
-    _attr_translation_key = "uptime"
-    _attr_device_class = SensorDeviceClass.DURATION
-    _attr_native_unit_of_measurement = "s"
-    _attr_state_class = SensorStateClass.TOTAL_INCREASING
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-
-    def __init__(self, coordinator: CoordinatorEntity, entry: ConfigEntry) -> None:
-        """Initialize the uptime sensor."""
-        super().__init__(coordinator)
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_uptime"
-        self._attr_name = "Uptime"
-
-    @property
-    def native_value(self) -> int | None:
-        """Return device uptime in seconds."""
-        return self.coordinator.uptime
-
-    @property
-    def device_info(self) -> dict:
-        """Return device information."""
-        return {
-            "identifiers": {(DOMAIN, self.entry.entry_id)},
-            "name": "Ikea OBEGRÄNSAD LED Wall Light",
-            "manufacturer": "IKEA",
-            "model": "OBEGRÄNSAD LED Wall Light",
-            "sw_version": VERSION,
-            "configuration_url": f"http://{self.entry.data[CONF_HOST]}",
-        }
-
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        _LOGGER.debug("Uptime sensor update: %s", self.coordinator.uptime)
-        self.async_write_ha_state()
-
-
-class IkeaObegransadFreeMemorySensor(CoordinatorEntity, SensorEntity):
-    """Diagnostic sensor for free memory."""
-
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:memory"
-    _attr_translation_key = "free_memory"
-    _attr_native_unit_of_measurement = "B"
-    _attr_state_class = SensorStateClass.MEASUREMENT
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-
-    def __init__(self, coordinator: CoordinatorEntity, entry: ConfigEntry) -> None:
-        """Initialize the free memory sensor."""
-        super().__init__(coordinator)
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_free_memory"
-        self._attr_name = "Free Memory"
-
-    @property
-    def native_value(self) -> int | None:
-        """Return free memory in bytes."""
-        return self.coordinator.free_memory
-
-    @property
-    def device_info(self) -> dict:
-        """Return device information."""
-        return {
-            "identifiers": {(DOMAIN, self.entry.entry_id)},
-            "name": "Ikea OBEGRÄNSAD LED Wall Light",
-            "manufacturer": "IKEA",
-            "model": "OBEGRÄNSAD LED Wall Light",
-            "sw_version": VERSION,
-            "configuration_url": f"http://{self.entry.data[CONF_HOST]}",
-        }
-
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        _LOGGER.debug("Free memory sensor update: %s", self.coordinator.free_memory)
-        self.async_write_ha_state()
-
-
-class IkeaObegransadIpAddressSensor(CoordinatorEntity, SensorEntity):
-    """Diagnostic sensor for device IP address."""
-
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:ip-network"
-    _attr_translation_key = "ip_address"
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-
-    def __init__(self, coordinator: CoordinatorEntity, entry: ConfigEntry) -> None:
-        """Initialize the IP address sensor."""
-        super().__init__(coordinator)
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_ip_address"
-        self._attr_name = "IP Address"
-
-    @property
-    def native_value(self) -> str | None:
-        """Return device IP address."""
-        return self.coordinator.ip_address
-
-    @property
-    def device_info(self) -> dict:
-        """Return device information."""
-        return {
-            "identifiers": {(DOMAIN, self.entry.entry_id)},
-            "name": "Ikea OBEGRÄNSAD LED Wall Light",
-            "manufacturer": "IKEA",
-            "model": "OBEGRÄNSAD LED Wall Light",
-            "sw_version": VERSION,
-            "configuration_url": f"http://{self.entry.data[CONF_HOST]}",
-        }
-
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        _LOGGER.debug("IP address sensor update: %s", self.coordinator.ip_address)
-        self.async_write_ha_state()
-
-
-class IkeaObegransadMacAddressSensor(CoordinatorEntity, SensorEntity):
-    """Diagnostic sensor for device MAC address."""
-
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:network"
-    _attr_translation_key = "mac_address"
-    _attr_entity_category = EntityCategory.DIAGNOSTIC
-
-    def __init__(self, coordinator: CoordinatorEntity, entry: ConfigEntry) -> None:
-        """Initialize the MAC address sensor."""
-        super().__init__(coordinator)
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_mac_address"
-        self._attr_name = "MAC Address"
-
-    @property
-    def native_value(self) -> str | None:
-        """Return device MAC address."""
-        return self.coordinator.mac_address
-
-    @property
-    def device_info(self) -> dict:
-        """Return device information."""
-        return {
-            "identifiers": {(DOMAIN, self.entry.entry_id)},
-            "name": "Ikea OBEGRÄNSAD LED Wall Light",
-            "manufacturer": "IKEA",
-            "model": "OBEGRÄNSAD LED Wall Light",
-            "sw_version": VERSION,
-            "configuration_url": f"http://{self.entry.data[CONF_HOST]}",
-        }
-
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        _LOGGER.debug("MAC address sensor update: %s", self.coordinator.mac_address)
-        self.async_write_ha_state()
-
-
-class IkeaObegransadWeatherLocationSensor(CoordinatorEntity, SensorEntity):
-    """Sensor for weather location configuration."""
-
-    _attr_has_entity_name = True
-    _attr_icon = "mdi:weather-cloudy"
-    _attr_translation_key = "weather_location"
-
-    def __init__(self, coordinator: CoordinatorEntity, entry: ConfigEntry) -> None:
-        """Initialize the weather location sensor."""
-        super().__init__(coordinator)
-        self.entry = entry
-        self._attr_unique_id = f"{entry.entry_id}_weather_location"
-        self._attr_name = "Weather Location"
-
-    @property
-    def native_value(self) -> str | None:
-        """Return the configured weather location."""
-        location = self.coordinator.weather_location
-        return location if location else None
-
-    @property
-    def device_info(self) -> dict:
-        """Return device information."""
-        return {
-            "identifiers": {(DOMAIN, self.entry.entry_id)},
-            "name": "Ikea OBEGRÄNSAD LED Wall Light",
-            "manufacturer": "IKEA",
-            "model": "OBEGRÄNSAD LED Wall Light",
-            "sw_version": VERSION,
-            "configuration_url": f"http://{self.entry.data[CONF_HOST]}",
-        }
-
-    def _handle_coordinator_update(self) -> None:
-        """Handle updated data from the coordinator."""
-        _LOGGER.debug("Weather location sensor update: %s", self.coordinator.weather_location)
-        self.async_write_ha_state()
+from homeassistant.helpers.entity_platform import AddEntitiesCallback
+
+from .const import STATUSES
+from .coordinator import (
+    IkeaObegransadLedConfigEntry,
+    IkeaObegransadLedDataUpdateCoordinator,
+)
+from .entity import IkeaObegransadLedEntity
+
+PARALLEL_UPDATES = 0
+
+ROTATIONS = {0: "0°", 1: "90°", 2: "180°", 3: "270°"}
+
+
+def _status(coordinator: IkeaObegransadLedDataUpdateCoordinator) -> str | None:
+    """The status as a name: the firmware sends its enum index."""
+    status = coordinator.data.get("status")
+    if isinstance(status, int) and 0 <= status < len(STATUSES):
+        return STATUSES[status]
+    if isinstance(status, str) and status.lower() in STATUSES:
+        return status.lower()
+    return None
+
+
+@dataclass(frozen=True, kw_only=True)
+class IkeaObegransadLedSensorEntityDescription(SensorEntityDescription):
+    """A sensor and how it reads the state of the lamp."""
+
+    value_fn: Callable[[IkeaObegransadLedDataUpdateCoordinator], Any]
+
+
+def _info(key: str) -> Callable[[IkeaObegransadLedDataUpdateCoordinator], Any]:
+    return lambda coordinator: coordinator.data.get(key)
+
+
+# The keys are part of the unique ids: never rename them.
+SENSORS: tuple[IkeaObegransadLedSensorEntityDescription, ...] = (
+    IkeaObegransadLedSensorEntityDescription(
+        key="rotation",
+        translation_key="rotation",
+        value_fn=lambda c: ROTATIONS.get(c.data.get("rotation")),
+    ),
+    IkeaObegransadLedSensorEntityDescription(
+        key="brightness",
+        translation_key="brightness",
+        native_unit_of_measurement=PERCENTAGE,
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda c: round(c.brightness * 100 / 255),
+    ),
+    IkeaObegransadLedSensorEntityDescription(
+        key="active_plugin",
+        translation_key="active_plugin",
+        value_fn=lambda c: c.active_plugin_name,
+    ),
+    IkeaObegransadLedSensorEntityDescription(
+        key="status",
+        translation_key="status",
+        device_class=SensorDeviceClass.ENUM,
+        options=list(STATUSES),
+        value_fn=_status,
+    ),
+    IkeaObegransadLedSensorEntityDescription(
+        key="schedule_count",
+        translation_key="schedule_count",
+        native_unit_of_measurement="items",
+        state_class=SensorStateClass.MEASUREMENT,
+        value_fn=lambda c: len(c.schedule),
+    ),
+    IkeaObegransadLedSensorEntityDescription(
+        key="weather_location",
+        translation_key="weather_location",
+        value_fn=lambda c: c.weather_location or None,
+    ),
+    IkeaObegransadLedSensorEntityDescription(
+        key="wifi_signal",
+        translation_key="wifi_signal",
+        device_class=SensorDeviceClass.SIGNAL_STRENGTH,
+        native_unit_of_measurement=SIGNAL_STRENGTH_DECIBELS_MILLIWATT,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_info("rssi"),
+    ),
+    IkeaObegransadLedSensorEntityDescription(
+        key="uptime",
+        translation_key="uptime",
+        device_class=SensorDeviceClass.DURATION,
+        native_unit_of_measurement=UnitOfTime.SECONDS,
+        state_class=SensorStateClass.TOTAL_INCREASING,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_info("uptime"),
+    ),
+    IkeaObegransadLedSensorEntityDescription(
+        key="free_memory",
+        translation_key="free_memory",
+        device_class=SensorDeviceClass.DATA_SIZE,
+        native_unit_of_measurement=UnitOfInformation.BYTES,
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_info("freeHeap"),
+    ),
+    IkeaObegransadLedSensorEntityDescription(
+        key="ip_address",
+        translation_key="ip_address",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_info("ipAddress"),
+    ),
+    IkeaObegransadLedSensorEntityDescription(
+        key="mac_address",
+        translation_key="mac_address",
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value_fn=_info("macAddress"),
+    ),
+)
 
 
 async def async_setup_entry(
-    hass: HomeAssistant, entry: ConfigEntry, async_add_entities: Callable
+    hass: HomeAssistant,  # noqa: ARG001
+    entry: IkeaObegransadLedConfigEntry,
+    async_add_entities: AddEntitiesCallback,
 ) -> None:
-    """Set up the sensor platform for IKEA OBEGRÄNSAD LED."""
-    _LOGGER.debug("Setting up sensor platform for IKEA OBEGRÄNSAD LED.")
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    """Add the sensors of the lamp."""
     async_add_entities(
-        [
-            IkeaObegransadRotationSensor(coordinator, entry),
-            IkeaObegransadBrightnessSensor(coordinator, entry),
-            IkeaObegransadActivePluginSensor(coordinator, entry),
-            IkeaObegransadStatusSensor(coordinator, entry),
-            IkeaObegransadScheduleCountSensor(coordinator, entry),
-            IkeaObegransadWeatherLocationSensor(coordinator, entry),
-            IkeaObegransadWifiSignalSensor(coordinator, entry),
-            IkeaObegransadUptimeSensor(coordinator, entry),
-            IkeaObegransadFreeMemorySensor(coordinator, entry),
-            IkeaObegransadIpAddressSensor(coordinator, entry),
-            IkeaObegransadMacAddressSensor(coordinator, entry),
-        ]
+        IkeaObegransadLedSensor(entry.runtime_data, description)
+        for description in SENSORS
     )
-    _LOGGER.info("Successfully set up sensor platform for IKEA OBEGRÄNSAD LED.")
+
+
+class IkeaObegransadLedSensor(IkeaObegransadLedEntity, SensorEntity):
+    """A value read from the state of the lamp."""
+
+    entity_description: IkeaObegransadLedSensorEntityDescription
+
+    def __init__(
+        self,
+        coordinator: IkeaObegransadLedDataUpdateCoordinator,
+        description: IkeaObegransadLedSensorEntityDescription,
+    ) -> None:
+        """Create the sensor of ``description``."""
+        super().__init__(coordinator, description.key)
+        self.entity_description = description
+
+    @property
+    def native_value(self) -> Any:
+        """The value of the sensor."""
+        return self.entity_description.value_fn(self.coordinator)

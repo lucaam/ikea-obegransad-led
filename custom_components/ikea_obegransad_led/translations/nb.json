@@ -2,43 +2,82 @@
   "config": {
     "step": {
       "user": {
-        "title": "IKEA OBEGRÄNSAD Led",
-        "description": "Hvis du trenger hjelp med konfigurasjonen, se her: https://github.com/lucaam/ikea-obegransad-led",
+        "title": "IKEA OBEGRÄNSAD LED",
+        "description": "Koble til en IKEA OBEGRÄNSAD med fastvaren ikea-led-obegraensad. Eksempel: {host_example}",
         "data": {
           "host": "Vertsnavn eller IP-adresse",
-          "default_message_background_effect": "Animasjon som skal settes før meldingen vises"
+          "weather_location": "Værsted"
+        },
+        "data_description": {
+          "host": "Vertsnavnet eller IP-adressen til lampen i nettverket ditt.",
+          "weather_location": "Valgfritt: stedet Weather-programtillegget på lampen viser. Tomt beholder det som er satt på lampen."
+        }
+      },
+      "reconfigure": {
+        "title": "IKEA OBEGRÄNSAD LED",
+        "description": "Endre adressen til lampen. Eksempel: {host_example}",
+        "data": {
+          "host": "Vertsnavn eller IP-adresse"
+        },
+        "data_description": {
+          "host": "Vertsnavnet eller IP-adressen til lampen i nettverket ditt."
         }
       }
     },
     "error": {
-      "connection_error": "Kan ikke koble til lampen.",
-      "effect_does_not_exist": "Den spesifiserte effekten finnes ikke."
+      "cannot_connect": "Kan ikke koble til enheten. Kontroller vertsnavnet eller IP-adressen.",
+      "effect_does_not_exist": "Lampen har ikke DDP-programtillegget som meldinger trenger: oppdater fastvaren.",
+      "unknown": "Det oppstod en uventet feil."
     },
     "abort": {
-      "single_instance_allowed": "Kun én instans er tillatt."
-    }
-  },
-  "services": {
-    "send_message": {
-      "name": "Send tilpasset melding",
-      "description": "Send en tilpasset tekstmelding til lampen.",
-      "fields": {
-        "message": {
-          "name": "Melding",
-          "description": "Tekstmeldingen som skal vises på lampen."
-        },
-        "repeat": {
-          "name": "Gjenta",
-          "description": "Antall ganger meldingen skal gjentas."
-        },
-        "delay": {
-          "name": "Forsinkelse",
-          "description": "Forsinkelse i sekunder mellom hver ramme av meldingen."
-        }
-      }
+      "already_configured": "Denne enheten er allerede konfigurert.",
+      "reconfigure_successful": "Lampen er konfigurert på nytt."
     }
   },
   "entity": {
+    "binary_sensor": {
+      "schedule_active": {
+        "name": "Tidsplan aktiv"
+      }
+    },
+    "button": {
+      "rotate_right": {
+        "name": "Roter til høyre"
+      },
+      "rotate_left": {
+        "name": "Roter til venstre"
+      },
+      "persist_plugin": {
+        "name": "Lagre programtillegg"
+      },
+      "clear_storage": {
+        "name": "Tøm lagring"
+      },
+      "start_schedule": {
+        "name": "Start tidsplan"
+      },
+      "stop_schedule": {
+        "name": "Stopp tidsplan"
+      },
+      "clear_schedule": {
+        "name": "Tøm tidsplan"
+      }
+    },
+    "camera": {
+      "screen": {
+        "name": "Skjerm"
+      }
+    },
+    "notify": {
+      "message": {
+        "name": "Melding"
+      }
+    },
+    "select": {
+      "plugin": {
+        "name": "Programtillegg"
+      }
+    },
     "sensor": {
       "rotation": {
         "name": "Rotasjon"
@@ -47,61 +86,210 @@
         "name": "Lysstyrke"
       },
       "active_plugin": {
-        "name": "Aktivt Plugin"
+        "name": "Aktivt programtillegg"
       },
       "status": {
-        "name": "Status"
+        "name": "Status",
+        "state": {
+          "none": "Klar",
+          "wsbinary": "Direktetegning",
+          "update": "Oppdaterer",
+          "loading": "Laster"
+        }
       },
       "schedule_count": {
-        "name": "Antall Tidsplaner"
+        "name": "Elementer i tidsplan"
       },
       "wifi_signal": {
-        "name": "WiFi-Signal"
+        "name": "WiFi-signal"
       },
       "uptime": {
         "name": "Oppetid"
       },
       "free_memory": {
-        "name": "Fri Minne"
+        "name": "Ledig minne"
       },
       "ip_address": {
-        "name": "IP-Adresse"
+        "name": "IP-adresse"
       },
       "mac_address": {
-        "name": "MAC-Adresse"
+        "name": "MAC-adresse"
+      },
+      "weather_location": {
+        "name": "Værsted"
+      }
+    }
+  },
+  "exceptions": {
+    "communication_error": {
+      "message": "Lampen svarte ikke som forventet: {error}"
+    },
+    "websocket_unavailable": {
+      "message": "WebSocket-forbindelsen til lampen {host} er ikke tilkoblet: prøv igjen om noen sekunder."
+    },
+    "unknown_effect": {
+      "message": "Lampen har ikke noe programtillegg som heter {effect}."
+    },
+    "entry_not_loaded": {
+      "message": "Lampen {entry_id} er ikke satt opp eller ikke lastet."
+    },
+    "no_loaded_entry": {
+      "message": "Ingen IKEA OBEGRÄNSAD-lampe er lastet."
+    },
+    "entry_required": {
+      "message": "Mer enn én lampe er satt opp: velg lampen for handlingen."
+    },
+    "empty_message": {
+      "message": "Oppgi en melding, en graf eller begge."
+    }
+  },
+  "selector": {
+    "direction": {
+      "options": {
+        "right": "Høyre (med klokken)",
+        "left": "Venstre (mot klokken)"
+      }
+    }
+  },
+  "services": {
+    "send_message": {
+      "name": "Send melding",
+      "description": "Vis en tekstmelding og/eller en graf på LED-matrisen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "Lampen som skal brukes. Trengs bare når mer enn én lampe er satt opp."
+        },
+        "message": {
+          "name": "Melding",
+          "description": "Tekstmeldingen som skal vises."
+        },
+        "repeat": {
+          "name": "Antall gjentakelser",
+          "description": "Hvor mange ganger meldingen gjentas."
+        },
+        "delay": {
+          "name": "Forsinkelse",
+          "description": "Forsinkelse i millisekunder mellom bildene i meldingen (rullehastighet)."
+        },
+        "graph": {
+          "name": "Grafdata",
+          "description": "Kommaseparerte heltall (0-15) for grafen."
+        },
+        "miny": {
+          "name": "Graf minimum Y",
+          "description": "Minste Y-verdi for grafen (0-15)."
+        },
+        "maxy": {
+          "name": "Graf maksimum Y",
+          "description": "Største Y-verdi for grafen (0-15)."
+        },
+        "message_id": {
+          "name": "Meldings-ID",
+          "description": "Et tall som identifiserer meldingen, slik at den kan fjernes senere."
+        }
       }
     },
-    "button": {
-      "rotate_right": {
-        "name": "Roter Høyre"
-      },
-      "rotate_left": {
-        "name": "Roter Venstre"
-      },
-      "persist_plugin": {
-        "name": "Gjør Plugin Vedvarende"
-      },
-      "clear_storage": {
-        "name": "Tøm Lagring"
-      },
-      "start_schedule": {
-        "name": "Start Tidsplan"
-      },
-      "stop_schedule": {
-        "name": "Stopp Tidsplan"
-      },
-      "clear_schedule": {
-        "name": "Tøm Tidsplan"
+    "remove_message": {
+      "name": "Fjern melding",
+      "description": "Fjern en bestemt melding fra skjermen etter ID.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "Lampen som skal brukes. Trengs bare når mer enn én lampe er satt opp."
+        },
+        "message_id": {
+          "name": "Meldings-ID",
+          "description": "ID-en til meldingen som skal fjernes."
+        }
       }
     },
-    "select": {
-      "plugin": {
-        "name": "Plugin"
+    "set_schedule": {
+      "name": "Angi tidsplan",
+      "description": "Angi og start en automatisk tidsplan for programtillegg.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "Lampen som skal brukes. Trengs bare når mer enn én lampe er satt opp."
+        },
+        "schedule": {
+          "name": "Tidsplan",
+          "description": "JSON-liste med elementer med pluginId og varighet i sekunder."
+        }
       }
     },
-    "camera": {
-      "screen": {
-        "name": "Skjerm"
+    "start_schedule": {
+      "name": "Start tidsplan",
+      "description": "Start tidsplanen for programtillegg.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "Lampen som skal brukes. Trengs bare når mer enn én lampe er satt opp."
+        }
+      }
+    },
+    "stop_schedule": {
+      "name": "Stopp tidsplan",
+      "description": "Stopp tidsplanen for programtillegg.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "Lampen som skal brukes. Trengs bare når mer enn én lampe er satt opp."
+        }
+      }
+    },
+    "clear_schedule": {
+      "name": "Tøm tidsplan",
+      "description": "Slett tidsplanen for programtillegg helt.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "Lampen som skal brukes. Trengs bare når mer enn én lampe er satt opp."
+        }
+      }
+    },
+    "rotate_display": {
+      "name": "Roter skjerm",
+      "description": "Roter skjermen 90 grader.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "Lampen som skal brukes. Trengs bare når mer enn én lampe er satt opp."
+        },
+        "direction": {
+          "name": "Retning",
+          "description": "Rotasjonsretning."
+        }
+      }
+    },
+    "persist_plugin": {
+      "name": "Lagre programtillegg",
+      "description": "Lagre det aktive programtillegget som det lampen starter med.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "Lampen som skal brukes. Trengs bare når mer enn én lampe er satt opp."
+        }
+      }
+    },
+    "clear_storage": {
+      "name": "Tøm lagring",
+      "description": "Slett innstillingene som er lagret på lampen.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "Lampen som skal brukes. Trengs bare når mer enn én lampe er satt opp."
+        }
+      }
+    },
+    "get_display_data": {
+      "name": "Hent skjermdata",
+      "description": "Returner innholdet på skjermen: 256 lysstyrkeverdier (0-255), rad for rad.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "Lampen som skal brukes. Trengs bare når mer enn én lampe er satt opp."
+        }
       }
     }
   }
