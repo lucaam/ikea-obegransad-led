@@ -3,147 +3,41 @@
     "step": {
       "user": {
         "title": "IKEA OBEGRÄNSAD LED",
-        "description": "Configure your IKEA OBEGRÄNSAD LED wall light. Example: {host_example}",
+        "description": "Connect to an IKEA OBEGRÄNSAD running the ikea-led-obegraensad firmware. Example: {host_example}",
         "data": {
           "host": "Hostname or IP address",
-          "weather_location": "Weather Location"
+          "weather_location": "Weather location"
+        },
+        "data_description": {
+          "host": "The hostname or IP address of the lamp on your network.",
+          "weather_location": "Optional: the location the Weather plugin of the lamp shows. Empty keeps the one set on the lamp."
+        }
+      },
+      "reconfigure": {
+        "title": "IKEA OBEGRÄNSAD LED",
+        "description": "Change the address of the lamp. Example: {host_example}",
+        "data": {
+          "host": "Hostname or IP address"
+        },
+        "data_description": {
+          "host": "The hostname or IP address of the lamp on your network."
         }
       }
     },
     "error": {
       "cannot_connect": "Cannot connect to the device. Please check the hostname or IP address.",
-      "effect_does_not_exist": "The specified animation effect does not exist on the device.",
+      "effect_does_not_exist": "The lamp has no DDP plugin, which messages need: update its firmware.",
       "unknown": "An unexpected error occurred."
     },
     "abort": {
       "already_configured": "This device is already configured.",
-      "single_instance_allowed": "Only one instance per device is allowed."
-    }
-  },
-  "services": {
-    "send_message": {
-      "name": "Send message",
-      "description": "Display a custom text message on the LED matrix.",
-      "fields": {
-        "message": {
-          "name": "Message",
-          "description": "The text message to display."
-        },
-        "repeat": {
-          "name": "Repeat count",
-          "description": "Number of times to repeat the message (1-1000)."
-        },
-        "delay": {
-          "name": "Delay",
-          "description": "Delay in milliseconds between message frames (0-10000)."
-        },
-        "graph": {
-          "name": "Graph data",
-          "description": "Comma-separated integers (0-15) for graph display."
-        },
-        "miny": {
-          "name": "Graph minimum Y",
-          "description": "Graph minimum Y value (0-15)."
-        },
-        "maxy": {
-          "name": "Graph maximum Y",
-          "description": "Graph maximum Y value (0-15)."
-        },
-        "message_id": {
-          "name": "Message ID",
-          "description": "Unique identifier for the message."
-        }
-      }
-    },
-    "remove_message": {
-      "name": "Remove message",
-      "description": "Remove a specific message from the display by ID.",
-      "fields": {
-        "message_id": {
-          "name": "Message ID",
-          "description": "The ID of the message to remove."
-        }
-      }
-    },
-    "set_schedule": {
-      "name": "Set schedule",
-      "description": "Set automatic plugin switching schedule.",
-      "fields": {
-        "schedule": {
-          "name": "Schedule",
-          "description": "JSON array of schedule items with pluginId and duration in seconds."
-        }
-      }
-    },
-    "start_schedule": {
-      "name": "Start schedule",
-      "description": "Start the plugin schedule."
-    },
-    "stop_schedule": {
-      "name": "Stop schedule",
-      "description": "Stop the plugin schedule."
-    },
-    "clear_schedule": {
-      "name": "Clear schedule",
-      "description": "Clear the plugin schedule completely."
-    },
-    "rotate_display": {
-      "name": "Rotate display",
-      "description": "Rotate the display 90 degrees (requires WebSocket support).",
-      "fields": {
-        "direction": {
-          "name": "Direction",
-          "description": "Rotation direction (right or left)."
-        }
-      }
-    },
-    "persist_plugin": {
-      "name": "Persist plugin",
-      "description": "Save current plugin as default to load on boot (requires WebSocket support)."
-    },
-    "clear_storage": {
-      "name": "Clear storage",
-      "description": "Clear device storage."
-    },
-    "get_display_data": {
-      "name": "Get display data",
-      "description": "Get raw display data (256 bytes for 16x16 matrix)."
+      "reconfigure_successful": "The lamp was reconfigured."
     }
   },
   "entity": {
-    "sensor": {
-      "rotation": {
-        "name": "Rotation"
-      },
-      "brightness": {
-        "name": "Brightness"
-      },
-      "active_plugin": {
-        "name": "Active Plugin"
-      },
-      "status": {
-        "name": "Status"
-      },
-      "schedule_count": {
-        "name": "Schedule Count"
-      },
-      "wifi_signal": {
-        "name": "WiFi Signal"
-      },
-      "uptime": {
-        "name": "Uptime"
-      },
-      "free_memory": {
-        "name": "Free Memory"
-      },
-      "ip_address": {
-        "name": "IP Address"
-      },
-      "mac_address": {
-        "name": "MAC Address"
-      },
-      "weather_location": {
-        "name": "Weather Location"
+    "binary_sensor": {
+      "schedule_active": {
+        "name": "Schedule Active"
       }
     },
     "button": {
@@ -169,14 +63,233 @@
         "name": "Clear Schedule"
       }
     },
+    "camera": {
+      "screen": {
+        "name": "Screen"
+      }
+    },
+    "notify": {
+      "message": {
+        "name": "Message"
+      }
+    },
     "select": {
       "plugin": {
         "name": "Plugin"
       }
     },
-    "camera": {
-      "screen": {
-        "name": "Screen"
+    "sensor": {
+      "rotation": {
+        "name": "Rotation"
+      },
+      "brightness": {
+        "name": "Brightness"
+      },
+      "active_plugin": {
+        "name": "Active Plugin"
+      },
+      "status": {
+        "name": "Status",
+        "state": {
+          "none": "Ready",
+          "wsbinary": "Live drawing",
+          "update": "Updating",
+          "loading": "Loading"
+        }
+      },
+      "schedule_count": {
+        "name": "Schedule Count"
+      },
+      "wifi_signal": {
+        "name": "WiFi Signal"
+      },
+      "uptime": {
+        "name": "Uptime"
+      },
+      "free_memory": {
+        "name": "Free Memory"
+      },
+      "ip_address": {
+        "name": "IP Address"
+      },
+      "mac_address": {
+        "name": "MAC Address"
+      },
+      "weather_location": {
+        "name": "Weather Location"
+      }
+    }
+  },
+  "exceptions": {
+    "communication_error": {
+      "message": "The lamp did not answer as expected: {error}"
+    },
+    "websocket_unavailable": {
+      "message": "The WebSocket of the lamp at {host} is not connected: try again in a few seconds."
+    },
+    "unknown_effect": {
+      "message": "The lamp has no plugin named {effect}."
+    },
+    "entry_not_loaded": {
+      "message": "The lamp {entry_id} is not set up or not loaded."
+    },
+    "no_loaded_entry": {
+      "message": "No IKEA OBEGRÄNSAD lamp is loaded."
+    },
+    "entry_required": {
+      "message": "More than one lamp is set up: choose the lamp of the action."
+    },
+    "empty_message": {
+      "message": "Give a message, a graph or both."
+    }
+  },
+  "selector": {
+    "direction": {
+      "options": {
+        "right": "Right (clockwise)",
+        "left": "Left (counter-clockwise)"
+      }
+    }
+  },
+  "services": {
+    "send_message": {
+      "name": "Send message",
+      "description": "Display a custom text message and/or a graph on the LED matrix.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lamp",
+          "description": "The lamp to use. Needed only when more than one lamp is set up."
+        },
+        "message": {
+          "name": "Message",
+          "description": "The text message to display."
+        },
+        "repeat": {
+          "name": "Repeat count",
+          "description": "Number of times to repeat the message."
+        },
+        "delay": {
+          "name": "Delay",
+          "description": "Delay in milliseconds between message frames (scroll speed)."
+        },
+        "graph": {
+          "name": "Graph data",
+          "description": "Comma-separated integers (0-15) for graph display."
+        },
+        "miny": {
+          "name": "Graph minimum Y",
+          "description": "Graph minimum Y value (0-15)."
+        },
+        "maxy": {
+          "name": "Graph maximum Y",
+          "description": "Graph maximum Y value (0-15)."
+        },
+        "message_id": {
+          "name": "Message ID",
+          "description": "A number identifying the message, to remove it later."
+        }
+      }
+    },
+    "remove_message": {
+      "name": "Remove message",
+      "description": "Remove a specific message from the display by ID.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lamp",
+          "description": "The lamp to use. Needed only when more than one lamp is set up."
+        },
+        "message_id": {
+          "name": "Message ID",
+          "description": "The ID of the message to remove."
+        }
+      }
+    },
+    "set_schedule": {
+      "name": "Set schedule",
+      "description": "Set and start an automatic plugin switching schedule.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lamp",
+          "description": "The lamp to use. Needed only when more than one lamp is set up."
+        },
+        "schedule": {
+          "name": "Schedule",
+          "description": "JSON array of schedule items with pluginId and duration in seconds."
+        }
+      }
+    },
+    "start_schedule": {
+      "name": "Start schedule",
+      "description": "Start the plugin schedule.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lamp",
+          "description": "The lamp to use. Needed only when more than one lamp is set up."
+        }
+      }
+    },
+    "stop_schedule": {
+      "name": "Stop schedule",
+      "description": "Stop the plugin schedule.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lamp",
+          "description": "The lamp to use. Needed only when more than one lamp is set up."
+        }
+      }
+    },
+    "clear_schedule": {
+      "name": "Clear schedule",
+      "description": "Clear the plugin schedule completely.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lamp",
+          "description": "The lamp to use. Needed only when more than one lamp is set up."
+        }
+      }
+    },
+    "rotate_display": {
+      "name": "Rotate display",
+      "description": "Rotate the display by 90 degrees.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lamp",
+          "description": "The lamp to use. Needed only when more than one lamp is set up."
+        },
+        "direction": {
+          "name": "Direction",
+          "description": "Rotation direction."
+        }
+      }
+    },
+    "persist_plugin": {
+      "name": "Persist plugin",
+      "description": "Save the current plugin as the one the lamp starts with.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lamp",
+          "description": "The lamp to use. Needed only when more than one lamp is set up."
+        }
+      }
+    },
+    "clear_storage": {
+      "name": "Clear storage",
+      "description": "Erase the settings stored on the lamp.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lamp",
+          "description": "The lamp to use. Needed only when more than one lamp is set up."
+        }
+      }
+    },
+    "get_display_data": {
+      "name": "Get display data",
+      "description": "Return the content of the display: 256 brightness values (0-255), row by row.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lamp",
+          "description": "The lamp to use. Needed only when more than one lamp is set up."
+        }
       }
     }
   }

@@ -23,7 +23,7 @@ automation:
     action:
       - service: light.turn_on
         target:
-          entity_id: light.ikea_obegraensad_led_wall_light
+          entity_id: light.ikea_obegransad_led_wall_light
         data:
           brightness: 200
 
@@ -35,7 +35,7 @@ automation:
     action:
       - service: light.turn_on
         target:
-          entity_id: light.ikea_obegraensad_led_wall_light
+          entity_id: light.ikea_obegransad_led_wall_light
         data:
           brightness: 50
 ```
@@ -51,7 +51,7 @@ automation:
     action:
       - service: light.turn_on
         target:
-          entity_id: light.ikea_obegraensad_led_wall_light
+          entity_id: light.ikea_obegransad_led_wall_light
         data:
           effect: "Clock"
 
@@ -62,7 +62,7 @@ automation:
     action:
       - service: light.turn_on
         target:
-          entity_id: light.ikea_obegraensad_led_wall_light
+          entity_id: light.ikea_obegransad_led_wall_light
         data:
           effect: "Stars"
 ```
@@ -106,7 +106,7 @@ automation:
           maxy: 30
           repeat: 1
           delay: 50
-          message_id: "temp_graph"
+          message_id: 1  # temp graph
 ```
 
 ### Display Energy Consumption Graph
@@ -130,7 +130,7 @@ automation:
           maxy: 15
           repeat: 2
           delay: 40
-          message_id: "energy_graph"
+          message_id: 2  # energy graph
 ```
 
 ### Remove Message When Condition Met
@@ -145,7 +145,7 @@ automation:
     action:
       - service: ikea_obegransad_led.remove_message
         data:
-          message_id: "door_alert"
+          message_id: 3  # door alert
 ```
 
 ## Scheduling
@@ -201,7 +201,7 @@ automation:
       - service: ikea_obegransad_led.stop_schedule
       - service: light.turn_on
         target:
-          entity_id: light.ikea_obegraensad_led_wall_light
+          entity_id: light.ikea_obegransad_led_wall_light
         data:
           effect: "Clock"
           brightness: 30
@@ -214,11 +214,11 @@ automation:
   - alias: "OBEGRÄNSAD - Clear Schedule on Manual Change"
     trigger:
       - platform: state
-        entity_id: light.ikea_obegraensad_led_wall_light
+        entity_id: light.ikea_obegransad_led_wall_light
         attribute: effect
     condition:
       - condition: state
-        entity_id: binary_sensor.ikea_obegraensad_led_wall_light_schedule_active
+        entity_id: binary_sensor.ikea_obegransad_led_wall_light_schedule_active
         state: "on"
     action:
       - service: ikea_obegransad_led.clear_schedule
@@ -243,7 +243,7 @@ automation:
             sequence:
               - service: light.turn_on
                 target:
-                  entity_id: light.ikea_obegraensad_led_wall_light
+                  entity_id: light.ikea_obegransad_led_wall_light
                 data:
                   effect: "Stars"
                   brightness: 255
@@ -254,7 +254,7 @@ automation:
             sequence:
               - service: light.turn_on
                 target:
-                  entity_id: light.ikea_obegraensad_led_wall_light
+                  entity_id: light.ikea_obegransad_led_wall_light
                 data:
                   effect: "Rain"
                   brightness: 150
@@ -265,7 +265,7 @@ automation:
             sequence:
               - service: light.turn_on
                 target:
-                  entity_id: light.ikea_obegraensad_led_wall_light
+                  entity_id: light.ikea_obegransad_led_wall_light
                 data:
                   effect: "Lines"
                   brightness: 180
@@ -286,12 +286,12 @@ automation:
           message: "Package Delivered!"
           repeat: 5
           delay: 50
-          message_id: "package_notif"
+          message_id: 4  # package notif
       - delay:
           minutes: 30
       - service: ikea_obegransad_led.remove_message
         data:
-          message_id: "package_notif"
+          message_id: 4  # package notif
 
   - alias: "OBEGRÄNSAD - Doorbell Ring"
     trigger:
@@ -304,10 +304,10 @@ automation:
           message: "Doorbell!"
           repeat: 3
           delay: 30
-          message_id: "doorbell"
+          message_id: 5  # doorbell
       - service: light.turn_on
         target:
-          entity_id: light.ikea_obegraensad_led_wall_light
+          entity_id: light.ikea_obegransad_led_wall_light
         data:
           brightness: 255
 ```
@@ -339,7 +339,7 @@ automation:
                 maxy: 15
                 repeat: 1
                 delay: 100
-                message_id: "workout_hr"
+                message_id: 6  # workout hr
             - delay:
                 seconds: 5
 ```
@@ -375,7 +375,7 @@ automation:
       - service: ikea_obegransad_led.clear_schedule
       - service: light.turn_off
         target:
-          entity_id: light.ikea_obegraensad_led_wall_light
+          entity_id: light.ikea_obegransad_led_wall_light
 ```
 
 ### Persist Favorite Effect
@@ -421,21 +421,37 @@ automation:
 type: entities
 title: OBEGRÄNSAD LED
 entities:
-  - entity: light.ikea_obegraensad_led_wall_light
+  - entity: light.ikea_obegransad_led_wall_light
     name: Display
-  - entity: binary_sensor.ikea_obegraensad_led_wall_light_schedule_active
+  - entity: binary_sensor.ikea_obegransad_led_wall_light_schedule_active
     name: Schedule Active
   - type: attribute
-    entity: light.ikea_obegraensad_led_wall_light
+    entity: light.ikea_obegransad_led_wall_light
     attribute: rotation
     name: Rotation
   - type: attribute
-    entity: light.ikea_obegraensad_led_wall_light
+    entity: light.ikea_obegransad_led_wall_light
     attribute: status
     name: Status
 ```
 
 ### Quick Message Card
+
+Create a text helper first (*Settings → Devices & services → Helpers → Text*,
+named `IKEA message`), and a script that sends its value (dashboard buttons do
+not render templates):
+
+```yaml
+script:
+  ikea_send_message:
+    alias: Send the IKEA message
+    sequence:
+      - action: ikea_obegransad_led.send_message
+        data:
+          message: "{{ states('input_text.ikea_message') }}"
+          repeat: 2
+          delay: 60
+```
 
 ```yaml
 type: vertical-stack
@@ -448,12 +464,8 @@ cards:
   - type: button
     name: Send
     tap_action:
-      action: call-service
-      service: ikea_obegransad_led.send_message
-      service_data:
-        message: "{{ states('input_text.ikea_message') }}"
-        repeat: 2
-        delay: 60
+      action: perform-action
+      perform_action: script.ikea_send_message
 ```
 
 ### Schedule Control Card
@@ -462,7 +474,7 @@ cards:
 type: entities
 title: Schedule Control
 entities:
-  - entity: binary_sensor.ikea_obegraensad_led_wall_light_schedule_active
+  - entity: binary_sensor.ikea_obegransad_led_wall_light_schedule_active
     name: Schedule Status
   - type: button
     name: Start Schedule

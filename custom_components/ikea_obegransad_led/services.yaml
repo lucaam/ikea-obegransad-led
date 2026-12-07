@@ -1,117 +1,109 @@
+# Names and descriptions: translations/*.json. Icons: icons.json.
 send_message:
-  name: "Send Message to IKEA OBEGRÄNSAD LED"
-  description: "Send a message to be displayed on the LED lamp"
   fields:
+    config_entry_id: &config_entry_id
+      selector:
+        config_entry:
+          integration: ikea_obegransad_led
     message:
-      description: "Text to display on the lamp"
       example: "Hello, world!"
-      required: true
       selector:
         text:
     repeat:
-      description: "Number of times to repeat the message"
       example: 1
-      required: false
+      default: 1
       selector:
         number:
           min: 1
-          max: 10
-          unit_of_measurement: "times"
+          max: 100
+          mode: box
     delay:
-      description: "Delay between frames (in ms)"
       example: 70
-      required: false
+      default: 70
       selector:
         number:
           min: 10
-          max: 200
-          unit_of_measurement: "ms"
+          max: 1000
+          unit_of_measurement: ms
+          mode: box
     graph:
-      description: "Comma-separated integers (0-15) for graph display"
       example: "8,5,2,1,0,0,1,4,7,10,13,14,15,15,14,11"
-      required: false
       selector:
         text:
     miny:
-      description: "Graph minimum Y value"
       example: 0
-      required: false
       selector:
         number:
           min: 0
           max: 15
     maxy:
-      description: "Graph maximum Y value"
       example: 15
-      required: false
       selector:
         number:
           min: 0
           max: 15
     message_id:
-      description: "Unique message identifier"
-      example: "msg_123"
-      required: false
+      example: 42
       selector:
-        text:
+        number:
+          min: 0
+          max: 2147483647
+          mode: box
 
 remove_message:
-  name: "Remove Message"
-  description: "Remove a specific message by ID from the display"
   fields:
+    config_entry_id: *config_entry_id
     message_id:
-      description: "Message ID to remove"
-      example: "msg_123"
       required: true
+      example: 42
       selector:
-        text:
+        number:
+          min: 0
+          max: 2147483647
+          mode: box
 
 set_schedule:
-  name: "Set Plugin Schedule"
-  description: "Set automatic plugin switching schedule"
   fields:
+    config_entry_id: *config_entry_id
     schedule:
-      description: "JSON array of schedule items with pluginId and duration (in seconds)"
-      example: '[{"pluginId": 2, "duration": 60}, {"pluginId": 4, "duration": 120}]'
       required: true
+      example: '[{"pluginId": 2, "duration": 60}, {"pluginId": 4, "duration": 120}]'
       selector:
         text:
           multiline: true
 
 start_schedule:
-  name: "Start Schedule"
-  description: "Start the plugin schedule"
+  fields:
+    config_entry_id: *config_entry_id
 
 stop_schedule:
-  name: "Stop Schedule"
-  description: "Stop the plugin schedule"
+  fields:
+    config_entry_id: *config_entry_id
 
 clear_schedule:
-  name: "Clear Schedule"
-  description: "Clear the plugin schedule completely"
+  fields:
+    config_entry_id: *config_entry_id
 
 rotate_display:
-  name: "Rotate Display"
-  description: "Rotate the display 90 degrees (requires WebSocket support)"
   fields:
+    config_entry_id: *config_entry_id
     direction:
-      description: "Rotation direction"
-      example: "right"
-      required: true
+      default: right
       selector:
         select:
+          translation_key: direction
           options:
-            - "right"
-            - "left"
+            - right
+            - left
 
 persist_plugin:
-  name: "Persist Current Plugin"
-  description: "Save current plugin as default to load on boot (requires WebSocket support)"
+  fields:
+    config_entry_id: *config_entry_id
 
 clear_storage:
-  name: "Clear Storage"
-  description: "Clear device storage"
+  fields:
+    config_entry_id: *config_entry_id
 
 get_display_data:
-  name: "Get Display Data"
-  description: "Get raw display data (256 bytes for 16x16 matrix)"
+  fields:
+    config_entry_id: *config_entry_id

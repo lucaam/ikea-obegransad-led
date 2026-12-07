@@ -5,6 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+From 0.6.0 on, the release notes are the [GitHub releases](https://github.com/lucaam/ikea-obegransad-led/releases):
+the release workflow writes them from the commits (see [RELEASE.md](RELEASE.md)).
+This file keeps the history of the earlier versions.
+
 ## [0.5.1] - 2026-02-07
 
 ## Changes
@@ -151,7 +155,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **remove_message**: Remove specific messages from display by ID
 - **set_schedule**: Set automatic plugin switching schedule
 - **start_schedule**: Start the plugin schedule
-- **stop_schedule**: Stop the plugin schedule  
+- **stop_schedule**: Stop the plugin schedule
 - **clear_schedule**: Clear the plugin schedule completely
 - **rotate_display**: Rotate display 90 degrees (WebSocket required, stub)
 - **persist_plugin**: Save current plugin as default on boot (WebSocket required, stub)

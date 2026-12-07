@@ -1,31 +1,76 @@
+# Hooks run locally (`pre-commit install`) and in CI (.github/workflows/ci.yml):
+# "Python linters" runs every hook except the GitHub Actions ones, which
+# "GitHub Actions linter (actionlint)" runs.
+# Every hook is pinned (Renovate keeps the revs up to date). Keep the ruff rev
+# equal to the pin in requirements-lint.txt (tests/test_metadata.py checks it).
+minimum_pre_commit_version: "4.0.0"
+default_language_version:
+  python: python3
+
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v3.3.0
+    rev: v6.0.0
     hooks:
-      - id: check-added-large-files
-      - id: check-yaml
-      - id: end-of-file-fixer
       - id: trailing-whitespace
+      - id: end-of-file-fixer
+      - id: check-yaml
+      - id: check-json
+        # JSON with comments (VS Code).
+        exclude: ^\.devcontainer/devcontainer\.json$
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: check-executables-have-shebangs
+      - id: check-shebang-scripts-are-executable
+      - id: check-added-large-files
+
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.6
+    hooks:
+      - id: ruff-check
+        args: ["--fix"]
+      - id: ruff-format
+
+  - repo: https://github.com/shellcheck-py/shellcheck-py
+    rev: v0.11.0.1
+    hooks:
+      - id: shellcheck
+
+  # GitHub Actions: actionlint (shellcheck checks the `run:` scripts), the
+  # workflow JSON schema, a timeout-minutes on every job, the Renovate schema
+  # and zizmor (security audits: injections, permissions, credentials,
+  # pinning).
+  - repo: https://github.com/Mateusz-Grzelinski/actionlint-py
+    rev: v1.7.12.25
+    hooks:
+      - id: actionlint
+        additional_dependencies: [shellcheck-py==0.11.0.1]
+
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: 0.40.0
+    hooks:
+      - id: check-github-workflows
+      - id: check-github-workflows-require-timeout
+      - id: check-renovate
+
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: v1.33.1
+    hooks:
+      - id: zizmor
+        # Offline audits only: the same result locally and in CI.
+        args: ["--no-progress", "--offline"]
 
   - repo: local
     hooks:
-      - id: black
-        name: black
-        entry: black
+      - id: pytest
+        name: pytest
+        entry: python -m pytest -q
         language: system
-        types: [python]
-        require_serial: true
+        pass_filenames: false
+        stages: [pre-push]
 
-      - id: ruff
-        name: ruff
-        entry: ruff
-        language: system
-        types: [python]
-        require_serial: true
-        args:
-          - check
-
-  - repo: https://github.com/pre-commit/mirrors-prettier
-    rev: v2.2.1
-    hooks:
-      - id: prettier
+      - id: commitlint
+        name: commitlint (Conventional Commits)
+        entry: scripts/commit-msg-fix.sh
+        language: script
+        pass_filenames: true
+        stages: [commit-msg]

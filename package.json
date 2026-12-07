@@ -1,0 +1,13 @@
+{
+  "name": "ikea-obegransad-led-dev",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Development tools only: commitlint for the commit messages and pull request titles.",
+  "devDependencies": {
+    "@commitlint/cli": "^21.0.0",
+    "@commitlint/config-conventional": "^21.0.0"
+  },
+  "scripts": {
+    "commitlint": "commitlint"
+  }
+}

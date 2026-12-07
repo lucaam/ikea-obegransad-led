@@ -2,43 +2,82 @@
   "config": {
     "step": {
       "user": {
-        "title": "IKEA OBEGRÄNSAD Led",
-        "description": "Si vous avez besoin d'aide pour la configuration, consultez ici : https://github.com/lucaam/ikea-obegransad-led",
+        "title": "IKEA OBEGRÄNSAD LED",
+        "description": "Connectez une IKEA OBEGRÄNSAD équipée du firmware ikea-led-obegraensad. Exemple : {host_example}",
         "data": {
           "host": "Nom d'hôte ou adresse IP",
-          "default_message_background_effect": "Animation à définir avant l'affichage du message"
+          "weather_location": "Lieu météo"
+        },
+        "data_description": {
+          "host": "Le nom d'hôte ou l'adresse IP de la lampe sur votre réseau.",
+          "weather_location": "Facultatif : le lieu affiché par le plugin Weather de la lampe. Vide conserve celui réglé sur la lampe."
+        }
+      },
+      "reconfigure": {
+        "title": "IKEA OBEGRÄNSAD LED",
+        "description": "Modifiez l'adresse de la lampe. Exemple : {host_example}",
+        "data": {
+          "host": "Nom d'hôte ou adresse IP"
+        },
+        "data_description": {
+          "host": "Le nom d'hôte ou l'adresse IP de la lampe sur votre réseau."
         }
       }
     },
     "error": {
-      "connection_error": "Impossible de se connecter à la lampe.",
-      "effect_does_not_exist": "L'effet spécifié n'existe pas."
+      "cannot_connect": "Impossible de se connecter à l'appareil. Vérifiez le nom d'hôte ou l'adresse IP.",
+      "effect_does_not_exist": "La lampe n'a pas le plugin DDP, nécessaire aux messages : mettez à jour son firmware.",
+      "unknown": "Une erreur inattendue s'est produite."
     },
     "abort": {
-      "single_instance_allowed": "Une seule instance est autorisée."
-    }
-  },
-  "services": {
-    "send_message": {
-      "name": "Envoyer un message personnalisé",
-      "description": "Envoyez un message texte personnalisé à la lampe.",
-      "fields": {
-        "message": {
-          "name": "Message",
-          "description": "Le message texte à afficher sur la lampe."
-        },
-        "repeat": {
-          "name": "Répétition",
-          "description": "Nombre de fois où le message sera répété."
-        },
-        "delay": {
-          "name": "Délai",
-          "description": "Délai en secondes entre chaque image du message."
-        }
-      }
+      "already_configured": "Cet appareil est déjà configuré.",
+      "reconfigure_successful": "La lampe a été reconfigurée."
     }
   },
   "entity": {
+    "binary_sensor": {
+      "schedule_active": {
+        "name": "Planification active"
+      }
+    },
+    "button": {
+      "rotate_right": {
+        "name": "Tourner à droite"
+      },
+      "rotate_left": {
+        "name": "Tourner à gauche"
+      },
+      "persist_plugin": {
+        "name": "Conserver le plugin"
+      },
+      "clear_storage": {
+        "name": "Effacer le stockage"
+      },
+      "start_schedule": {
+        "name": "Démarrer la planification"
+      },
+      "stop_schedule": {
+        "name": "Arrêter la planification"
+      },
+      "clear_schedule": {
+        "name": "Effacer la planification"
+      }
+    },
+    "camera": {
+      "screen": {
+        "name": "Écran"
+      }
+    },
+    "notify": {
+      "message": {
+        "name": "Message"
+      }
+    },
+    "select": {
+      "plugin": {
+        "name": "Plugin"
+      }
+    },
     "sensor": {
       "rotation": {
         "name": "Rotation"
@@ -47,61 +86,210 @@
         "name": "Luminosité"
       },
       "active_plugin": {
-        "name": "Plugin Actif"
+        "name": "Plugin actif"
       },
       "status": {
-        "name": "État"
+        "name": "État",
+        "state": {
+          "none": "Prête",
+          "wsbinary": "Dessin en direct",
+          "update": "Mise à jour",
+          "loading": "Chargement"
+        }
       },
       "schedule_count": {
-        "name": "Nombre de Programmations"
+        "name": "Éléments planifiés"
       },
       "wifi_signal": {
         "name": "Signal WiFi"
       },
       "uptime": {
-        "name": "Temps d'Activité"
+        "name": "Temps de fonctionnement"
       },
       "free_memory": {
-        "name": "Mémoire Libre"
+        "name": "Mémoire libre"
       },
       "ip_address": {
         "name": "Adresse IP"
       },
       "mac_address": {
         "name": "Adresse MAC"
+      },
+      "weather_location": {
+        "name": "Lieu météo"
+      }
+    }
+  },
+  "exceptions": {
+    "communication_error": {
+      "message": "La lampe n'a pas répondu comme prévu : {error}"
+    },
+    "websocket_unavailable": {
+      "message": "Le WebSocket de la lampe {host} n'est pas connecté : réessayez dans quelques secondes."
+    },
+    "unknown_effect": {
+      "message": "La lampe n'a pas de plugin nommé {effect}."
+    },
+    "entry_not_loaded": {
+      "message": "La lampe {entry_id} n'est pas configurée ou pas chargée."
+    },
+    "no_loaded_entry": {
+      "message": "Aucune lampe IKEA OBEGRÄNSAD n'est chargée."
+    },
+    "entry_required": {
+      "message": "Plusieurs lampes sont configurées : choisissez la lampe de l'action."
+    },
+    "empty_message": {
+      "message": "Indiquez un message, un graphique ou les deux."
+    }
+  },
+  "selector": {
+    "direction": {
+      "options": {
+        "right": "Droite (sens horaire)",
+        "left": "Gauche (sens antihoraire)"
+      }
+    }
+  },
+  "services": {
+    "send_message": {
+      "name": "Envoyer un message",
+      "description": "Affiche un texte et/ou un graphique sur la matrice LED.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "La lampe à utiliser. Nécessaire seulement si plusieurs lampes sont configurées."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Le texte à afficher."
+        },
+        "repeat": {
+          "name": "Répétitions",
+          "description": "Nombre de fois que le message est répété."
+        },
+        "delay": {
+          "name": "Délai",
+          "description": "Délai en millisecondes entre les images du message (vitesse de défilement)."
+        },
+        "graph": {
+          "name": "Données du graphique",
+          "description": "Entiers séparés par des virgules (0-15) pour le graphique."
+        },
+        "miny": {
+          "name": "Y minimum du graphique",
+          "description": "Valeur Y minimale du graphique (0-15)."
+        },
+        "maxy": {
+          "name": "Y maximum du graphique",
+          "description": "Valeur Y maximale du graphique (0-15)."
+        },
+        "message_id": {
+          "name": "ID du message",
+          "description": "Un nombre qui identifie le message, pour le supprimer plus tard."
+        }
       }
     },
-    "button": {
-      "rotate_right": {
-        "name": "Rotation Droite"
-      },
-      "rotate_left": {
-        "name": "Rotation Gauche"
-      },
-      "persist_plugin": {
-        "name": "Rendre Plugin Persistant"
-      },
-      "clear_storage": {
-        "name": "Effacer Stockage"
-      },
-      "start_schedule": {
-        "name": "Démarrer Programmation"
-      },
-      "stop_schedule": {
-        "name": "Arrêter Programmation"
-      },
-      "clear_schedule": {
-        "name": "Effacer Programmation"
+    "remove_message": {
+      "name": "Supprimer un message",
+      "description": "Supprime un message de l'affichage par son ID.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "La lampe à utiliser. Nécessaire seulement si plusieurs lampes sont configurées."
+        },
+        "message_id": {
+          "name": "ID du message",
+          "description": "L'ID du message à supprimer."
+        }
       }
     },
-    "select": {
-      "plugin": {
-        "name": "Plugin"
+    "set_schedule": {
+      "name": "Définir la planification",
+      "description": "Définit et démarre une planification automatique des plugins.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "La lampe à utiliser. Nécessaire seulement si plusieurs lampes sont configurées."
+        },
+        "schedule": {
+          "name": "Planification",
+          "description": "Tableau JSON d'éléments avec pluginId et durée en secondes."
+        }
       }
     },
-    "camera": {
-      "screen": {
-        "name": "Écran"
+    "start_schedule": {
+      "name": "Démarrer la planification",
+      "description": "Démarre la planification des plugins.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "La lampe à utiliser. Nécessaire seulement si plusieurs lampes sont configurées."
+        }
+      }
+    },
+    "stop_schedule": {
+      "name": "Arrêter la planification",
+      "description": "Arrête la planification des plugins.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "La lampe à utiliser. Nécessaire seulement si plusieurs lampes sont configurées."
+        }
+      }
+    },
+    "clear_schedule": {
+      "name": "Effacer la planification",
+      "description": "Efface complètement la planification des plugins.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "La lampe à utiliser. Nécessaire seulement si plusieurs lampes sont configurées."
+        }
+      }
+    },
+    "rotate_display": {
+      "name": "Tourner l'affichage",
+      "description": "Tourne l'affichage de 90 degrés.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "La lampe à utiliser. Nécessaire seulement si plusieurs lampes sont configurées."
+        },
+        "direction": {
+          "name": "Direction",
+          "description": "Sens de rotation."
+        }
+      }
+    },
+    "persist_plugin": {
+      "name": "Conserver le plugin",
+      "description": "Enregistre le plugin actuel comme celui avec lequel la lampe démarre.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "La lampe à utiliser. Nécessaire seulement si plusieurs lampes sont configurées."
+        }
+      }
+    },
+    "clear_storage": {
+      "name": "Effacer le stockage",
+      "description": "Efface les réglages enregistrés sur la lampe.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "La lampe à utiliser. Nécessaire seulement si plusieurs lampes sont configurées."
+        }
+      }
+    },
+    "get_display_data": {
+      "name": "Lire l'affichage",
+      "description": "Renvoie le contenu de l'affichage : 256 valeurs de luminosité (0-255), ligne par ligne.",
+      "fields": {
+        "config_entry_id": {
+          "name": "Lampe",
+          "description": "La lampe à utiliser. Nécessaire seulement si plusieurs lampes sont configurées."
+        }
       }
     }
   }

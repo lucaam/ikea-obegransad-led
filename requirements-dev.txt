@@ -1,0 +1,3 @@
+# Everything for local development: tests and linters.
+-r requirements-test.txt
+-r requirements-lint.txt
