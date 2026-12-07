@@ -1,5 +1,8 @@
 """The REST client: requests, responses and errors."""
 
+import base64
+import hashlib
+
 import aiohttp
 import pytest
 from homeassistant.core import HomeAssistant
@@ -10,6 +13,7 @@ from pytest_homeassistant_custom_component.test_util.aiohttp import (
 
 from custom_components.ikea_obegransad_led.api import (
     IkeaObegransadLedApiClient,
+    IkeaObegransadLedAuthError,
     IkeaObegransadLedConnectionError,
     IkeaObegransadLedResponseError,
 )
@@ -166,3 +170,70 @@ async def test_display_data(client, aioclient_mock: AiohttpClientMocker) -> None
     aioclient_mock.get(f"{API}/data", status=500)
     with pytest.raises(IkeaObegransadLedResponseError):
         await client.get_display_data()
+
+
+async def test_weather_location_already_set(
+    client, aioclient_mock: AiohttpClientMocker
+) -> None:
+    aioclient_mock.get(f"{API}/config", json={"weatherLocation": "Rome"})
+
+    # The lamp writes its configuration to the flash: nothing is sent.
+    assert await client.set_weather_location("Rome") is False
+    assert [c[0].lower() for c in aioclient_mock.mock_calls] == ["get"]
+
+
+ROOT = f"http://{HOST}"
+
+
+@pytest.mark.parametrize(
+    ("response", "expected"),
+    [
+        ({"json": {"hw": "ESP32", "fwu": 10}}, {"hw": "ESP32", "fwu": 10}),
+        ({"status": 404, "content": b"Page not found!"}, None),
+        ({"content": b"not json"}, None),
+        ({"json": [1]}, None),
+    ],
+)
+async def test_ota_metadata(
+    client, aioclient_mock: AiohttpClientMocker, response, expected
+) -> None:
+    aioclient_mock.get(f"{ROOT}/ota/metadata", **response)
+
+    assert await client.get_ota_metadata() == expected
+
+
+async def test_upload_firmware(client, aioclient_mock: AiohttpClientMocker) -> None:
+    aioclient_mock.get(f"{ROOT}/ota/start", content=b"OK")
+    aioclient_mock.post(f"{ROOT}/ota/upload", content=b"OK")
+    firmware = b"\xe9firmware"
+
+    await client.upload_firmware(firmware, username="admin", password="secret")
+
+    start, upload = aioclient_mock.mock_calls
+    basic = "Basic " + base64.b64encode(b"admin:secret").decode()
+    assert start[3] == upload[3] == {"Authorization": basic}
+    assert dict(start[1].query) == {
+        "mode": "fr",
+        "hash": hashlib.md5(firmware).hexdigest(),  # noqa: S324
+    }
+    assert upload[0].lower() == "post"
+    assert isinstance(upload[2], aiohttp.FormData)
+
+
+@pytest.mark.parametrize(
+    ("start", "upload", "error", "match"),
+    [
+        (401, 200, IkeaObegransadLedAuthError, "OTA user name or password"),
+        (200, 401, IkeaObegransadLedAuthError, "OTA user name or password"),
+        (400, 200, IkeaObegransadLedResponseError, r"\(400\): Update error"),
+        (200, 400, IkeaObegransadLedResponseError, r"\(400\): Update error"),
+    ],
+)
+async def test_upload_firmware_errors(
+    client, aioclient_mock: AiohttpClientMocker, start, upload, error, match
+) -> None:
+    aioclient_mock.get(f"{ROOT}/ota/start", status=start, content=b"Update error")
+    aioclient_mock.post(f"{ROOT}/ota/upload", status=upload, content=b"Update error")
+
+    with pytest.raises(error, match=match):
+        await client.upload_firmware(b"\xe9", username="admin", password="x")

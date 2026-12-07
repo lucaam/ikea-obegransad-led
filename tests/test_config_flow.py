@@ -14,7 +14,13 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 from custom_components.ikea_obegransad_led.api import (
     IkeaObegransadLedConnectionError,
 )
-from custom_components.ikea_obegransad_led.const import CONF_WEATHER_LOCATION, DOMAIN
+from custom_components.ikea_obegransad_led.const import (
+    CONF_BOARD,
+    CONF_OTA_PASSWORD,
+    CONF_OTA_USERNAME,
+    CONF_WEATHER_LOCATION,
+    DOMAIN,
+)
 
 from .conftest import HOST
 
@@ -160,3 +166,40 @@ async def test_reconfigure_to_the_host_of_another_lamp(
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
     assert config_entry.data[CONF_HOST] == HOST
+
+
+async def test_options_flow(
+    hass: HomeAssistant, mock_client: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "init"
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {CONF_BOARD: "esp32s3", CONF_OTA_USERNAME: "me", CONF_OTA_PASSWORD: "secret"},
+    )
+
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert config_entry.options == {
+        CONF_BOARD: "esp32s3",
+        CONF_OTA_USERNAME: "me",
+        CONF_OTA_PASSWORD: "secret",
+    }
+
+
+async def test_options_flow_detects_the_board(
+    hass: HomeAssistant, mock_client: MagicMock, config_entry: MockConfigEntry
+) -> None:
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_BOARD: "esp32dev"}
+    )
+    result = await hass.config_entries.options.async_init(config_entry.entry_id)
+
+    result = await hass.config_entries.options.async_configure(
+        result["flow_id"],
+        {CONF_BOARD: "auto", CONF_OTA_USERNAME: "admin", CONF_OTA_PASSWORD: "x"},
+    )
+
+    # "auto": the board comes from the firmware again.
+    assert CONF_BOARD not in config_entry.options

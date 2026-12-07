@@ -21,7 +21,11 @@ the header of a commit on ``main`` is the title of its pull request):
     build, chore, ci, docs, refactor, style, test
                                              nothing
 
-The release bumps by the largest of them.
+The release bumps by the largest of them. The text of a breaking change in
+the notes is its ``BREAKING CHANGE:`` footer; for a squash-merged pull
+request (whose commit has no body) the ``BREAKING CHANGE:`` paragraph of
+the pull request description, read from the GitHub API (``plan
+--pr-notes``). ``check-title`` refuses a breaking pull request without one.
 
 The plan refuses to release (the workflow then publishes nothing) a commit
 that a newer release tag already contains (a run older than that release),
@@ -39,12 +43,15 @@ Only the standard library: the workflows run it before installing anything.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import enum
+import json
 import os
 import re
 import subprocess
 import sys
-from collections.abc import Collection, Iterable, Sequence
+import urllib.request
+from collections.abc import Callable, Collection, Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -83,6 +90,9 @@ PR_REFERENCE = re.compile(r"\s+\(#(?P<number>\d+)\)$")
 BREAKING_FOOTER = re.compile(r"^BREAKING[ -]CHANGE: ?(?P<text>.*)$")
 #: Start of a git trailer / Conventional Commits footer (ends a footer text).
 FOOTER = re.compile(r"^[\w-]+(?:: | #)")
+#: A list item in a footer text: it stays on its own line.
+LIST_ITEM = re.compile(r"^[-*] ")
+GITHUB_API_URL = "https://api.github.com"
 
 
 class ReleaseError(Exception):
@@ -219,6 +229,19 @@ SECTIONS = (
 )
 
 
+def _note(parts: list[str]) -> str:
+    """The lines of a footer text: wrapped lines joined, list items kept."""
+    text = ""
+    for part in parts:
+        if not text:
+            text = part
+        elif LIST_ITEM.match(part):
+            text += f"\n{part}"
+        else:
+            text += f" {part}"
+    return text.strip()
+
+
 def footer_notes(lines: Iterable[str]) -> tuple[bool, tuple[str, ...]]:
     """Whether the body has BREAKING CHANGE footers, and their texts."""
     found = False
@@ -229,17 +252,17 @@ def footer_notes(lines: Iterable[str]) -> tuple[bool, tuple[str, ...]]:
         if match is not None:
             found = True
             if current is not None:
-                notes.append(" ".join(current))
+                notes.append(_note(current))
             current = [match["text"].strip()]
         elif current is not None:
             if not line.strip() or FOOTER.match(line):
-                notes.append(" ".join(current))
+                notes.append(_note(current))
                 current = None
             else:
                 current.append(line.strip())
     if current is not None:
-        notes.append(" ".join(current))
-    return found, tuple(note.strip() for note in notes if note.strip())
+        notes.append(_note(current))
+    return found, tuple(note for note in notes if note)
 
 
 def parse_commit(sha: str, message: str) -> Change:
@@ -384,7 +407,7 @@ def _entry(change: Change, section: str, repo_url: str | None) -> list[str]:
     else:
         text = f"**{change.scope}:** {change.subject}"
     lines = [f"- {text}{_links(change, repo_url)}"]
-    lines.extend(f"  {note}" for note in change.notes)
+    lines.extend(f"  {line}" for note in change.notes for line in note.splitlines())
     return lines
 
 
@@ -450,6 +473,72 @@ def render_summary(plan: Plan) -> str:
 # ---------------------------------------------------------------------------
 # Pull request titles
 # ---------------------------------------------------------------------------
+def check_pull_request(title: str, body: str | None) -> tuple[bool, str]:
+    """``check_title``, and a breaking change must say what users must do.
+
+    Its ``BREAKING CHANGE:`` paragraph (in ``body``, the description) is what
+    the release notes tell users.
+    """
+    ok, explanation = check_title(title)
+    if not ok or body is None:
+        return ok, explanation
+    if (
+        parse_commit("", title.strip()).breaking
+        and not footer_notes(body.splitlines())[1]
+    ):
+        return False, (
+            "a breaking change (`!` in the title) needs a paragraph starting "
+            "with `BREAKING CHANGE: ` in the description, saying what users "
+            "must do: the release notes show it"
+        )
+    return ok, explanation
+
+
+def pull_request_body(
+    repository: str, number: int, *, token: str | None, api_url: str = GITHUB_API_URL
+) -> str:
+    """The description of pull request ``number`` (GitHub REST API)."""
+    url = f"{api_url}/repos/{repository}/pulls/{number}"
+    if not url.startswith("https://"):
+        msg = f"not an HTTPS API URL: {api_url}"
+        raise ReleaseError(msg)
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "release-planner",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)  # noqa: S310 (https)
+    with urllib.request.urlopen(request, timeout=30) as response:  # noqa: S310
+        return str(json.load(response).get("body") or "")
+
+
+def with_pull_request_notes(
+    plan: Plan, fetch: Callable[[int], str]
+) -> tuple[Plan, list[str]]:
+    """The notes of the squash-merged breaking changes, from their PRs.
+
+    A squash merge has no body: the ``BREAKING CHANGE:`` paragraphs of the
+    pull request description become the notes of a breaking change that has
+    none. Returns the plan and warnings (a description that cannot be read
+    leaves the change without notes, it does not stop the release).
+    """
+    warnings = []
+    changes = []
+    for change in plan.changes:
+        if change.breaking and change.pr is not None and not change.notes:
+            try:
+                body = fetch(change.pr)
+            except (OSError, ValueError) as err:
+                warnings.append(f"cannot read the description of #{change.pr}: {err}")
+            else:
+                change = dataclasses.replace(  # noqa: PLW2901
+                    change, notes=footer_notes(body.splitlines())[1]
+                )
+        changes.append(change)
+    return dataclasses.replace(plan, changes=tuple(changes)), warnings
+
+
 def check_title(title: str) -> tuple[bool, str]:
     """Whether a pull request title is a valid commit header, and why."""
     header = title.strip()
@@ -587,6 +676,12 @@ def _append(path: Path | None, text: str) -> None:
             fh.write(text)
 
 
+def _warning(message: str) -> None:
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::warning::{message}")
+    print(f"warning: {message}", file=sys.stderr)
+
+
 def _error(message: str) -> int:
     if os.environ.get("GITHUB_ACTIONS") == "true":
         print(f"::error::{message}")
@@ -602,6 +697,20 @@ def command_plan(args: argparse.Namespace) -> int:
     _append(args.summary_file, f"### Release plan\n\n{summary}\n")
     outputs = "".join(f"{key}={value}\n" for key, value in plan.outputs().items())
     _append(args.github_output, outputs)
+    if plan.release and args.pr_notes:
+        if not args.github_repository:
+            msg = "--pr-notes needs --github-repository (or GITHUB_REPOSITORY)"
+            raise ReleaseError(msg)
+        token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN")
+        api_url = os.environ.get("GITHUB_API_URL") or GITHUB_API_URL
+        plan, warnings = with_pull_request_notes(
+            plan,
+            lambda number: pull_request_body(
+                args.github_repository, number, token=token, api_url=api_url
+            ),
+        )
+        for warning in warnings:
+            _warning(warning)
     if plan.release:
         notes = render_notes(plan, repo_url=args.repo_url, asset=args.asset)
         print(notes)
@@ -612,7 +721,8 @@ def command_plan(args: argparse.Namespace) -> int:
 
 def command_check_title(args: argparse.Namespace) -> int:
     """``check-title``: whether a pull request title is valid, and its release."""
-    ok, explanation = check_title(args.title)
+    body = args.body_file.read_text(encoding="utf-8") if args.body_file else None
+    ok, explanation = check_pull_request(args.title, body)
     if ok:
         print(f"Once squash-merged, this pull request makes {explanation}.")
         return 0
@@ -638,6 +748,16 @@ def build_parser() -> argparse.ArgumentParser:
     )
     plan.add_argument("--repo-url", default=default_repo_url())
     plan.add_argument("--asset", help="release asset named in the notes")
+    plan.add_argument(
+        "--pr-notes",
+        action="store_true",
+        help="breaking changes: notes from their pull request (GitHub API)",
+    )
+    plan.add_argument(
+        "--github-repository",
+        default=os.environ.get("GITHUB_REPOSITORY"),
+        help="owner/name for --pr-notes (default: GITHUB_REPOSITORY)",
+    )
     plan.add_argument("--notes-file", type=Path, help="write the release notes")
     plan.add_argument("--github-output", type=Path, help="append key=value lines")
     plan.add_argument("--summary-file", type=Path, help="append a Markdown summary")
@@ -645,6 +765,9 @@ def build_parser() -> argparse.ArgumentParser:
 
     title = commands.add_parser("check-title", help="lint a pull request title")
     title.add_argument("title")
+    title.add_argument(
+        "--body-file", type=Path, help="the description: checked for breaking changes"
+    )
     title.set_defaults(handler=command_check_title)
     return parser
 

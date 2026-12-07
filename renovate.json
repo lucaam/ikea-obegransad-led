@@ -18,39 +18,79 @@
   "packageRules": [
     {
       "description": "Tooling by default: chore(deps), no release",
-      "matchPackageNames": ["*"],
+      "matchPackageNames": [
+        "*"
+      ],
       "semanticCommitType": "chore",
       "semanticCommitScope": "deps"
     },
     {
       "description": "GitHub Actions: ci(deps), no release",
-      "matchFileNames": [".github/workflows/**"],
+      "matchFileNames": [
+        ".github/workflows/**"
+      ],
       "semanticCommitType": "ci"
     },
     {
       "description": "The oldest Home Assistant the tests run against: raised by hand, together with homeassistant in hacs.json",
-      "matchFileNames": ["requirements-test-min.txt"],
+      "matchFileNames": [
+        "requirements-test-min.txt"
+      ],
+      "enabled": false
+    },
+    {
+      "description": "PyTurboJPEG is a requirement of Home Assistant's camera integration: the tests use the version Home Assistant pins, so no major updates",
+      "matchPackageNames": [
+        "pyturbojpeg",
+        "PyTurboJPEG"
+      ],
+      "matchUpdateTypes": [
+        "major"
+      ],
       "enabled": false
     },
     {
       "description": "Test and lint tools (requirements, pre-commit hooks, commitlint): one weekly pull request",
-      "matchFileNames": ["requirements-*.txt", ".pre-commit-config.yaml", "package.json"],
-      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchFileNames": [
+        "requirements-*.txt",
+        ".pre-commit-config.yaml",
+        "package.json"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
       "groupName": "dev tools",
-      "schedule": ["* 0-5 * * 1"]
+      "schedule": [
+        "* 0-5 * * 1"
+      ]
     },
     {
       "description": "ruff is pinned twice (requirements-lint.txt and .pre-commit-config.yaml): always updated together",
-      "matchPackageNames": ["ruff", "astral-sh/ruff-pre-commit"],
+      "matchPackageNames": [
+        "ruff",
+        "astral-sh/ruff-pre-commit"
+      ],
       "groupName": "ruff",
-      "schedule": ["* 0-5 * * 1"]
+      "schedule": [
+        "* 0-5 * * 1"
+      ]
     },
     {
       "description": "GitHub Actions: one weekly pull request for the non-major updates",
-      "matchFileNames": [".github/workflows/**"],
-      "matchUpdateTypes": ["minor", "patch", "digest"],
+      "matchFileNames": [
+        ".github/workflows/**"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest"
+      ],
       "groupName": "CI",
-      "schedule": ["* 0-5 * * 1"]
+      "schedule": [
+        "* 0-5 * * 1"
+      ]
     }
   ]
 }

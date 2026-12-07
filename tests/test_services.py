@@ -33,7 +33,7 @@ async def test_send_message(hass: HomeAssistant, mock_client: MagicMock) -> None
         message_id="42",
     )
 
-    mock_client.set_plugin_by_name.assert_awaited_once_with("DDP")
+    mock_client.set_plugin.assert_awaited_once_with(4)  # DDP
     mock_client.send_message.assert_awaited_once_with(
         text="Hello",
         repeat=2,

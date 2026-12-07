@@ -92,6 +92,14 @@
       },
       "weather_location": {
         "default": "mdi:weather-cloudy"
+      },
+      "chip": {
+        "default": "mdi:chip"
+      }
+    },
+    "update": {
+      "firmware": {
+        "default": "mdi:update"
       }
     }
   },

@@ -40,6 +40,7 @@ class IkeaObegransadLedEntity(
             manufacturer=MANUFACTURER,
             model=MODEL,
             sw_version=VERSION,
+            hw_version=coordinator.running_firmware.chip,
             configuration_url=f"http://{entry.data[CONF_HOST]}",
         )
 

@@ -25,9 +25,12 @@ PLATFORMS: Final = [
     Platform.NOTIFY,
     Platform.SELECT,
     Platform.SENSOR,
+    Platform.UPDATE,
 ]
 
 SCAN_INTERVAL: Final = timedelta(seconds=30)
+#: How often the releases of the firmware are read from GitHub.
+FIRMWARE_SCAN_INTERVAL: Final = timedelta(hours=6)
 
 #: Version of the config entries the config flow creates (see
 #: async_migrate_entry).
@@ -35,6 +38,15 @@ ENTRY_VERSION: Final = 2
 
 # Config entry data (version 2). `host` is homeassistant.const.CONF_HOST.
 CONF_WEATHER_LOCATION: Final = "weather_location"
+# Options: the board of the lamp (when its firmware does not tell) and the
+# credentials of its OTA updates (OTA_USERNAME / OTA_PASSWORD of the build).
+CONF_BOARD: Final = "board"
+CONF_OTA_USERNAME: Final = "ota_username"
+CONF_OTA_PASSWORD: Final = "ota_password"  # noqa: S105 (the option key)
+DEFAULT_OTA_USERNAME: Final = "admin"
+# The default of the firmware (include/secrets.h), not a secret.
+DEFAULT_OTA_PASSWORD: Final = "ikea-led-wall"  # noqa: S105
+
 # Keys of the version 1 entries: the labels of the old setup form were used
 # as keys, so the form could not be translated (migrated by
 # async_migrate_entry).

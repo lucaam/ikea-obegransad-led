@@ -1,15 +1,22 @@
 """Diagnostics of a config entry (network details redacted)."""
 
+from dataclasses import asdict
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 
-from .const import CONF_WEATHER_LOCATION
+from .const import CONF_OTA_PASSWORD, CONF_WEATHER_LOCATION
 from .coordinator import IkeaObegransadLedConfigEntry
 
-TO_REDACT = {CONF_HOST, CONF_WEATHER_LOCATION, "ipAddress", "macAddress"}
+TO_REDACT = {
+    CONF_HOST,
+    CONF_OTA_PASSWORD,
+    CONF_WEATHER_LOCATION,
+    "ipAddress",
+    "macAddress",
+}
 
 
 async def async_get_config_entry_diagnostics(
@@ -22,8 +29,14 @@ async def async_get_config_entry_diagnostics(
         "entry": {
             "version": entry.version,
             "data": async_redact_data(dict(entry.data), TO_REDACT),
+            "options": async_redact_data(dict(entry.options), TO_REDACT),
         },
         "info": async_redact_data(coordinator.data, TO_REDACT),
+        "ota_metadata": coordinator.ota_metadata,
+        "running_firmware": asdict(coordinator.running_firmware),
+        "latest_firmware": (
+            coordinator.firmware.latest.version if coordinator.firmware.latest else None
+        ),
         "weather_location_set": bool(coordinator.weather_location),
         "websocket_connected": coordinator.websocket.connected,
         "last_update_success": coordinator.last_update_success,
