@@ -21,8 +21,9 @@ polling, the WebSocket for instant updates.
   display and keeps its brightness; on older firmware off means brightness 0.
 - **Messages**: scrolling text and graphs (`send_message`), removable by ID,
   and a **notify** entity for the standard `notify.send_message` action.
-- **Scheduling**: set, start, stop and clear the plugin schedule; a binary
-  sensor tells whether it runs.
+- **Scheduling**: set the plugin schedule, a switch starts and stops it;
+  the **scheduled brightness** of the firmware (dim the display every day
+  between two times) as a switch, a level and two times.
 - **Display**: rotate it, keep the current plugin across reboots, a camera
   with a live preview of the 16×16 matrix, the raw pixels as an action
   response.
@@ -36,6 +37,10 @@ polling, the WebSocket for instant updates.
 
 Requires Home Assistant 2024.12 or newer. The brand icon shows in Home
 Assistant 2026.3 and newer.
+
+| The light and its effects | The screen preview | Controls |
+| --- | --- | --- |
+| <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/light-effects.png" alt="The light with the list of plugins as effects" width="260"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/screen-preview.png" alt="The camera showing the 16x16 matrix" width="300"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/controls.png" alt="The controls of the device" width="260"> |
 
 <!-- ha-marketplace:exclude-start -->
 ## 📦 Installation
@@ -62,8 +67,8 @@ Home Assistant. Every release zip is attested:
 
 The setup asks for:
 
-- **Hostname or IP address** of the lamp (e.g. `ikea-led.lan`). The lamp must
-  have the `DDP` plugin, which messages are shown over.
+- **Hostname or IP address** of the lamp (e.g. `ikea-led.lan`); a pasted URL
+  such as `http://192.168.1.5/` works too.
 - **Weather location** (optional): sent to the lamp's Weather plugin at every
   start. Leave it empty to keep the one set on the lamp.
 
@@ -130,9 +135,11 @@ data:
 
 | Entity | Notes |
 | --- | --- |
-| Light | Attributes: `rotation`, `persist_plugin`, `schedule_active`, `schedule`, `rows`, `cols`, `status` |
+| Light | Attributes: `rotation`, `persist_plugin`, `schedule_active`, `schedule`, `base_brightness` (the brightness set; `brightness` is the current one, lower while the scheduled brightness dims), `rows`, `cols`, `status` |
 | Select *Plugin* | The active plugin |
-| Binary sensor *Schedule Active* | Attributes: `schedule`, `schedule_count` |
+| Switch *Schedule* | Starts and stops the plugin schedule; attributes: `schedule`, `schedule_count` |
+| Switch *Scheduled Brightness*, number *Scheduled Brightness Level*, times *Start* / *End* | The scheduled brightness (firmware that has it) |
+| Binary sensor *Schedule Active*, buttons *Start* / *Stop Schedule* | The same as the switch: disabled by default on new installations |
 | Sensors | Rotation, Brightness (%), Active Plugin, Status (`none`, `wsbinary`, `update`, `loading`), Schedule Count, Weather Location |
 | Diagnostic sensors | Chip, IP Address, MAC Address; WiFi Signal, Uptime and Free Memory are disabled by default (they change at every poll) |
 | Update *Firmware* | The official firmware release the lamp runs, and the latest one |
@@ -153,7 +160,8 @@ like the `/update` page of the lamp.
   firmware (firmware with ElegantOTA 4); every official build of every board
   has its own size, so the board and the version of an official build are
   recognized by themselves. For other builds, choose the board in the
-  options. The *Chip* sensor and the *Hardware* of the device show it.
+  options. The *Chip* sensor and the *Hardware* of the device show it; the
+  *Firmware* of the device shows the version of an official build.
 - **Kept**: everything the lamp stores (Wi-Fi network, weather location,
   time zone, NTP and MQTT settings, the persisted plugin, brightness).
   The update writes only the inactive firmware slot; if it fails, the lamp
@@ -178,25 +186,30 @@ like the `/update` page of the lamp.
   firmware's numbers.
 - Message IDs are numbers. Text IDs still work but the firmware reads them
   as 0 (a warning is logged).
+- The device shows the version of the lamp's firmware (official builds)
+  instead of the version of the integration (in the diagnostics now).
 
 ## 🔧 Firmware API
 
 The integration uses the [firmware API](https://github.com/ph1p/ikea-led-obegraensad#http-api-reference):
 `GET /api/info`, `PATCH /api/plugin`, `PATCH /api/brightness`,
-`PATCH /api/power`, `GET /api/message`, `GET /api/removemessage`,
+`PATCH /api/power`, `PUT /api/brightness-schedule`, `GET /api/message`, `GET /api/removemessage`,
 `POST /api/schedule`, `GET /api/schedule/{start,stop,clear}`,
 `GET /api/storage/clear`, `GET /api/data`, `GET|POST /api/config`,
 ElegantOTA (`GET /ota/metadata`, `/ota/start`, `POST /ota/upload`) and the
 WebSocket `ws://<host>/ws` (info events, `rotate`, `persist-plugin`). While
-the WebSocket is connected, commands are confirmed by the info events the
-lamp pushes, with no extra request.
+the WebSocket is connected the lamp pushes its changes: commands need no
+extra request and `/api/info` is polled every 5 minutes (it brings the Wi-Fi
+signal, uptime and memory); without it every 30 seconds, and at once when
+the connection drops, so an offline lamp shows up within seconds.
 
 ## 🐛 Troubleshooting
 
 - **Cannot connect**: check the address and that the lamp answers
   `http://<host>/api/info` from the Home Assistant host.
-- **Effects or messages do not work**: the firmware must have the plugins
-  (and `DDP` for messages); check the log of Home Assistant.
+- **Effects or messages do not work**: the firmware must have the plugins;
+  messages show over any plugin (over `DDP` when the lamp has it, which
+  leaves the display blank afterwards). Check the log of Home Assistant.
 - **Rotate / persist fail**: they need the WebSocket; the error says when it
   is not connected (it reconnects by itself).
 - **Firmware update refused**: set the OTA user name and password of your
@@ -218,7 +231,7 @@ switches for the plugin schedule and the scheduled brightness, a message text
 field, and Wi-Fi signal and IP address sensors.
 
 - **Pros**: nothing to install in Home Assistant besides MQTT, maintained
-  with the firmware itself, and it covers the scheduled brightness.
+  with the firmware itself.
 - **Cons**: needs an MQTT broker (e.g. the Mosquitto add-on) and a broker
   user for the lamp; on ESP8266 the MQTT settings are lost at every reboot;
   only what the firmware publishes (no graphs in messages, no screen
@@ -231,8 +244,7 @@ field, and Wi-Fi signal and IP address sensors.
 the REST API and the WebSocket, like this one.
 
 - **Pros**: small and focused: four entities (light, plugin select, rotate
-  button, schedule switch), the schedule as a switch, and polling only every
-  5 minutes as a fallback to the WebSocket.
+  button, schedule switch).
 - **Cons**: the light has brightness only (no effects, no power switch), it
   rotates clockwise only, and there are no messages, notifications, sensors,
   diagnostics or firmware updates; English only; no license file, so
@@ -241,14 +253,13 @@ the REST API and the WebSocket, like this one.
 ### This integration
 
 - **Pros**: most of the firmware's features (plugins as light effects,
-  power, messages with graphs, schedule, rotation, persisted plugin, screen
-  preview, sensors, diagnostics), firmware updates on ESP32, four languages,
-  tested against the oldest and the newest supported Home Assistant, MIT
-  license.
-- **Cons**: more entities per lamp (the noisiest diagnostics are disabled by
-  default), polls every 30 seconds besides the WebSocket, the setup needs the
-  firmware's DDP plugin, the schedule is a binary sensor and buttons rather
-  than a switch, and the scheduled brightness is not supported yet.
+  power, messages with graphs, plugin schedule and scheduled brightness,
+  rotation, persisted plugin, screen preview, sensors, diagnostics),
+  firmware updates on ESP32, push updates with polling every 5 minutes, four
+  languages, tested against the oldest and the newest supported Home
+  Assistant, MIT license.
+- **Cons**: more entities per lamp (the less useful ones are disabled by
+  default) and a larger code base.
 
 <!-- ha-marketplace:exclude-start -->
 ## 🤝 Contributing

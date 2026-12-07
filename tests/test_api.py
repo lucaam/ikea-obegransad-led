@@ -237,3 +237,17 @@ async def test_upload_firmware_errors(
 
     with pytest.raises(error, match=match):
         await client.upload_firmware(b"\xe9", username="admin", password="x")
+
+
+async def test_brightness_schedule(client, aioclient_mock: AiohttpClientMocker) -> None:
+    answer = {"baseBrightness": 200, "brightness": 20, "brightnessSchedule": {}}
+    aioclient_mock.put(f"{API}/brightness-schedule", json=answer)
+    schedule = {
+        "enabled": True,
+        "startTime": "22:00",
+        "endTime": "07:00",
+        "brightness": 20,
+    }
+
+    assert await client.set_brightness_schedule(schedule) == answer
+    assert aioclient_mock.mock_calls[-1][2] == schedule

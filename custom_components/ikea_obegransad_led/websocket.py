@@ -19,6 +19,7 @@ HEARTBEAT = 30
 MAX_BACKOFF = 300
 
 type MessageListener = Callable[[dict[str, Any]], None]
+type ConnectionListener = Callable[[bool], None]
 
 
 class IkeaObegransadWebSocket:
@@ -32,12 +33,21 @@ class IkeaObegransadWebSocket:
         self._ws: aiohttp.ClientWebSocketResponse | None = None
         self._closing = False
         self._listener: MessageListener | None = None
+        self._connection_listener: ConnectionListener | None = None
         # Logged once per outage, not on every reconnection attempt.
         self._unreachable_logged = False
 
     def set_listener(self, listener: MessageListener | None) -> None:
         """Call ``listener`` with every JSON object the lamp sends."""
         self._listener = listener
+
+    def set_connection_listener(self, listener: ConnectionListener | None) -> None:
+        """Call ``listener(True)`` on every connection, ``(False)`` when it drops."""
+        self._connection_listener = listener
+
+    def _connection_changed(self, *, connected: bool) -> None:
+        if self._connection_listener is not None:
+            self._connection_listener(connected)
 
     @property
     def connected(self) -> bool:
@@ -68,6 +78,7 @@ class IkeaObegransadWebSocket:
         # The firmware streams every frame of the display (binary messages) to
         # new clients: Home Assistant only needs the info events.
         await self.send_json({"event": "live-preview", "enabled": False})
+        self._connection_changed(connected=True)
         return True
 
     async def disconnect(self) -> None:
@@ -126,6 +137,8 @@ class IkeaObegransadWebSocket:
                 _LOGGER.debug("WebSocket error: %s", self._ws.exception())
                 break
         _LOGGER.debug("Connection to %s closed", self.ws_url)
+        if not self._closing:
+            self._connection_changed(connected=False)
 
     async def listen_forever(self) -> None:
         """Stay connected, retrying with an exponential backoff (max 5 min)."""

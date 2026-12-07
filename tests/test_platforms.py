@@ -105,6 +105,11 @@ async def test_unique_ids_and_device(
         "_screen_camera",
         "_notify",
         "_firmware",
+        "_schedule",
+        "_scheduled_brightness",
+        "_scheduled_brightness_level",
+        "_scheduled_brightness_start",
+        "_scheduled_brightness_end",
         *(
             f"_{key}"
             for key in (
@@ -137,7 +142,7 @@ async def test_unique_ids_and_device(
     assert (dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:dd:ee:ff") in device.connections
 
 
-@pytest.mark.usefixtures("init_integration")
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
 async def test_schedule_binary_sensor(hass: HomeAssistant) -> None:
     state = hass.states.get(f"binary_sensor.{PREFIX}_schedule_active")
 
@@ -209,7 +214,7 @@ async def test_websocket_buttons(
 @pytest.mark.parametrize(
     "button", ["clear_storage", "start_schedule", "stop_schedule", "clear_schedule"]
 )
-@pytest.mark.usefixtures("init_integration")
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
 async def test_rest_buttons(
     hass: HomeAssistant, mock_client: MagicMock, mock_websocket: MagicMock, button: str
 ) -> None:

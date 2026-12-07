@@ -67,6 +67,7 @@ async def async_setup_entry(
 
     entry.runtime_data = coordinator
     websocket.set_listener(coordinator.async_handle_push)
+    websocket.set_connection_listener(coordinator.async_websocket_connection)
     # Cancelled by Home Assistant when the entry is unloaded.
     entry.async_create_background_task(
         hass, websocket.listen_forever(), f"{DOMAIN} websocket {host}"
@@ -82,13 +83,19 @@ async def async_setup_entry(
 
     @callback
     def async_update_hardware() -> None:
-        """Show the chip of the lamp on its device, once it is known."""
-        if not (chip := coordinator.running_firmware.chip):
+        """Show the chip and the firmware of the lamp on its device."""
+        running = coordinator.running_firmware
+        if not running.chip:
             return
         registry = dr.async_get(hass)
         for device in dr.async_entries_for_config_entry(registry, entry.entry_id):
-            if device.hw_version != chip:
-                registry.async_update_device(device.id, hw_version=chip)
+            if (device.hw_version, device.sw_version) != (
+                running.chip,
+                running.version,
+            ):
+                registry.async_update_device(
+                    device.id, hw_version=running.chip, sw_version=running.version
+                )
 
     entry.async_on_unload(coordinator.async_add_listener(async_update_hardware))
     entry.async_on_unload(

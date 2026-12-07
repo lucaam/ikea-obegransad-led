@@ -214,3 +214,28 @@ async def test_listen_forever_ends_when_closed_while_listening() -> None:
 
     sleep.assert_not_called()
     session.ws_connect.assert_awaited_once()
+
+
+async def test_connection_listener() -> None:
+    changes: list[bool] = []
+    client, _ = websocket(
+        FakeConnection([text('{"event": "info"}')]), FakeConnection([])
+    )
+    client.set_connection_listener(changes.append)
+
+    assert await client.connect()
+    await client.listen()  # the lamp closes the connection
+    assert changes == [True, False]
+
+    assert await client.connect()
+    await client.disconnect()  # Home Assistant closes it: no "dropped"
+    await client.listen()
+    assert changes == [True, False, True]
+
+
+async def test_without_connection_listener() -> None:
+    client, _ = websocket(FakeConnection([]))
+    client.set_connection_listener(None)
+
+    assert await client.connect()
+    await client.listen()
