@@ -203,6 +203,53 @@ lamp pushes, with no extra request.
   build in the options; choose the board there if it is not recognized.
 - Download the diagnostics of the integration entry when you open an issue.
 
+## 🔀 Alternatives
+
+Other ways to use the lamp with Home Assistant, compared as of December 2026
+(check their pages for what changed since):
+
+### MQTT discovery of the firmware
+
+The [ikea-led-obegraensad firmware](https://github.com/ph1p/ikea-led-obegraensad)
+has a built-in MQTT client with Home Assistant discovery, on by default
+([setup guide](https://github.com/ph1p/ikea-led-obegraensad/blob/main/docs/pages/integrations/home-assistant.mdx)).
+It publishes a light, a plugin and a rotation select, a "next plugin" button,
+switches for the plugin schedule and the scheduled brightness, a message text
+field, and Wi-Fi signal and IP address sensors.
+
+- **Pros**: nothing to install in Home Assistant besides MQTT, maintained
+  with the firmware itself, and it covers the scheduled brightness.
+- **Cons**: needs an MQTT broker (e.g. the Mosquitto add-on) and a broker
+  user for the lamp; on ESP8266 the MQTT settings are lost at every reboot;
+  only what the firmware publishes (no graphs in messages, no screen
+  preview, no firmware updates from Home Assistant).
+
+### HennieLP/ikea-led-obegraensad-Home-Assistant-Integration
+
+[Another custom integration](https://github.com/HennieLP/ikea-led-obegraensad-Home-Assistant-Integration)
+(domain `ikea_obegraensad`), installed as a HACS custom repository. It uses
+the REST API and the WebSocket, like this one.
+
+- **Pros**: small and focused: four entities (light, plugin select, rotate
+  button, schedule switch), the schedule as a switch, and polling only every
+  5 minutes as a fallback to the WebSocket.
+- **Cons**: the light has brightness only (no effects, no power switch), it
+  rotates clockwise only, and there are no messages, notifications, sensors,
+  diagnostics or firmware updates; English only; no license file, so
+  reusing its code needs the authors' permission.
+
+### This integration
+
+- **Pros**: most of the firmware's features (plugins as light effects,
+  power, messages with graphs, schedule, rotation, persisted plugin, screen
+  preview, sensors, diagnostics), firmware updates on ESP32, four languages,
+  tested against the oldest and the newest supported Home Assistant, MIT
+  license.
+- **Cons**: more entities per lamp (the noisiest diagnostics are disabled by
+  default), polls every 30 seconds besides the WebSocket, the setup needs the
+  firmware's DDP plugin, the schedule is a binary sensor and buttons rather
+  than a switch, and the scheduled brightness is not supported yet.
+
 <!-- ha-marketplace:exclude-start -->
 ## 🤝 Contributing
 
