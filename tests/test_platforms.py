@@ -48,7 +48,7 @@ def _state(hass: HomeAssistant, entity_id: str) -> str:
     return hass.states.get(entity_id).state
 
 
-@pytest.mark.usefixtures("init_integration")
+@pytest.mark.usefixtures("entity_registry_enabled_by_default", "init_integration")
 async def test_sensors(hass: HomeAssistant) -> None:
     assert _state(hass, f"sensor.{PREFIX}_rotation") == "90°"
     assert _state(hass, f"sensor.{PREFIX}_brightness") == "78"
@@ -104,6 +104,7 @@ async def test_unique_ids_and_device(
         "_plugin_select",
         "_screen_camera",
         "_notify",
+        "_firmware",
         *(
             f"_{key}"
             for key in (
@@ -118,6 +119,7 @@ async def test_unique_ids_and_device(
                 "free_memory",
                 "ip_address",
                 "mac_address",
+                "chip",
                 "rotate_right",
                 "rotate_left",
                 "persist_plugin",
@@ -209,7 +211,7 @@ async def test_websocket_buttons(
 )
 @pytest.mark.usefixtures("init_integration")
 async def test_rest_buttons(
-    hass: HomeAssistant, mock_client: MagicMock, button: str
+    hass: HomeAssistant, mock_client: MagicMock, mock_websocket: MagicMock, button: str
 ) -> None:
     calls = mock_client.get_info.await_count
 
@@ -221,7 +223,17 @@ async def test_rest_buttons(
     )
 
     getattr(mock_client, button).assert_awaited_once_with()
-    assert mock_client.get_info.await_count == calls + 1  # refreshed
+    # The lamp pushes its new state over the WebSocket: no extra request.
+    assert mock_client.get_info.await_count == calls
+
+    mock_websocket.connected = False
+    await hass.services.async_call(
+        BUTTON_DOMAIN,
+        SERVICE_PRESS,
+        {ATTR_ENTITY_ID: f"button.{PREFIX}_{button}"},
+        blocking=True,
+    )
+    assert mock_client.get_info.await_count == calls + 1  # no push: polled
 
 
 @pytest.mark.usefixtures("init_integration")
@@ -269,7 +281,8 @@ async def test_notify(hass: HomeAssistant, mock_client: MagicMock) -> None:
         blocking=True,
     )
 
-    mock_client.set_plugin_by_name.assert_awaited_once_with("DDP")
+    mock_client.set_plugin.assert_awaited_once_with(4)  # DDP, from the plugin list
+    mock_client.set_plugin_by_name.assert_not_called()
     mock_client.send_message.assert_awaited_once_with(text="Alarm: Door open")
 
 

@@ -34,6 +34,24 @@
       "reconfigure_successful": "Lampen er konfigurert på nytt."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Fastvareoppdateringer",
+        "description": "Kortet gjenkjennes fra de offisielle fastvarebyggene; velg det for andre bygg. OTA-brukernavn og -passord er OTA_USERNAME og OTA_PASSWORD i fastvaren (include/secrets.h).",
+        "data": {
+          "board": "Kort",
+          "ota_username": "OTA-brukernavn",
+          "ota_password": "OTA-passord"
+        },
+        "data_description": {
+          "board": "Bygget som fastvareoppdateringen installerer. Bare ESP32-kort kan oppdateres over nettverket.",
+          "ota_username": "Standard i fastvaren: admin.",
+          "ota_password": "Standard i fastvaren: ikea-led-wall."
+        }
+      }
+    }
+  },
   "entity": {
     "binary_sensor": {
       "schedule_active": {
@@ -117,6 +135,14 @@
       },
       "weather_location": {
         "name": "Værsted"
+      },
+      "chip": {
+        "name": "Brikke"
+      }
+    },
+    "update": {
+      "firmware": {
+        "name": "Fastvare"
       }
     }
   },
@@ -141,6 +167,27 @@
     },
     "empty_message": {
       "message": "Oppgi en melding, en graf eller begge."
+    },
+    "firmware_releases_unavailable": {
+      "message": "Kunne ikke lese fastvareutgivelsene fra GitHub: prøv igjen senere."
+    },
+    "board_unknown": {
+      "message": "Kortet til lampen er ukjent: velg det i alternativene for integrasjonen."
+    },
+    "board_not_updatable": {
+      "message": "Kortet {board} (ESP8266) kan ikke oppdateres over nettverket: Wi-Fi-innstillingene er kompilert inn i fastvaren."
+    },
+    "firmware_not_found": {
+      "message": "Utgivelse {version} har ikke noe bygg for kortet {board}."
+    },
+    "firmware_too_large": {
+      "message": "Fastvaren ({size} byte) får ikke plass på lampen ({space} byte)."
+    },
+    "ota_auth_failed": {
+      "message": "Lampen avviste OTA-brukernavnet eller -passordet: angi dem i alternativene for integrasjonen."
+    },
+    "firmware_failed": {
+      "message": "Fastvareoppdateringen mislyktes: {error}"
     }
   },
   "selector": {
@@ -148,6 +195,18 @@
       "options": {
         "right": "Høyre (med klokken)",
         "left": "Venstre (mot klokken)"
+      }
+    },
+    "board": {
+      "options": {
+        "auto": "Finn ut fra fastvaren",
+        "esp32dev": "ESP32 DevKit (esp32dev)",
+        "esp32-wemos": "Wemos ESP32 (ESP32-wemos)",
+        "esp32c3": "ESP32-C3 (esp32c3)",
+        "esp32s3": "ESP32-S3 (esp32s3)",
+        "nodemcuv2": "ESP8266 NodeMCU v2 (nodemcuv2)",
+        "d1_mini": "ESP8266 Wemos D1 mini (d1_mini)",
+        "d1_mini_pro-ota": "ESP8266 Wemos D1 mini Pro (d1_mini_pro-ota)"
       }
     }
   },

@@ -36,5 +36,5 @@ class IkeaObegransadLedNotify(IkeaObegransadLedEntity, NotifyEntity):
     async def async_send_message(self, message: str, title: str | None = None) -> None:
         """Show ``title: message`` once, over the message plugin."""
         text = f"{title}: {message}" if title else message
-        await self.coordinator.client.set_plugin_by_name(MESSAGE_PLUGIN)
+        await self.coordinator.async_activate_plugin(MESSAGE_PLUGIN)
         await self.coordinator.client.send_message(text=text)

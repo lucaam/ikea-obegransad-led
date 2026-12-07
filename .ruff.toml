@@ -24,6 +24,8 @@ ignore = [
 "tests/**" = [
     "ANN",      # fixtures and test functions need no annotations
     "ARG001",   # unused fixtures are requested for their side effects
+    "ARG002",   # fakes take the arguments of what they replace
+    "ARG005",
     "D",        # test names say what they test
     "FBT001",   # parametrized booleans
     "FBT002",
@@ -32,6 +34,8 @@ ignore = [
     "PLR2004",  # magic values in assertions
     "RUF043",   # match= patterns are plain texts
     "S101",     # assert
+    "S105",     # fake credentials
+    "S106",
     "S603",     # git and the scripts, with fixed arguments
     "SLF001",   # tests look inside
 ]

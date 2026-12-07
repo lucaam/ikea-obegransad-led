@@ -26,9 +26,12 @@ polling, the WebSocket for instant updates.
 - **Display**: rotate it, keep the current plugin across reboots, a camera
   with a live preview of the 16×16 matrix, the raw pixels as an action
   response.
+- **Firmware updates** (ESP32): an update entity installs the official
+  releases of the firmware over Wi-Fi, keeping the settings of the lamp.
 - **Sensors**: rotation, brightness, active plugin, status, schedule length,
-  weather location; diagnostics for Wi-Fi signal, uptime, free memory, IP and
-  MAC address. Diagnostics downloads redact the network details.
+  weather location; diagnostics for the chip (ESP32, ESP32-S3, ...), Wi-Fi
+  signal, uptime, free memory, IP and MAC address. Diagnostics downloads
+  redact the network details and the OTA password.
 - Translated in English, Italian, French and Norwegian.
 
 Requires Home Assistant 2024.12 or newer. The brand icon shows in Home
@@ -65,7 +68,8 @@ The setup asks for:
   start. Leave it empty to keep the one set on the lamp.
 
 When the address of the lamp changes, use **Reconfigure** on the integration
-entry instead of removing it.
+entry instead of removing it. The **options** of the entry hold the board of
+the lamp and the OTA credentials, used by the firmware update.
 
 ## 🚀 Usage
 
@@ -130,12 +134,39 @@ data:
 | Select *Plugin* | The active plugin |
 | Binary sensor *Schedule Active* | Attributes: `schedule`, `schedule_count` |
 | Sensors | Rotation, Brightness (%), Active Plugin, Status (`none`, `wsbinary`, `update`, `loading`), Schedule Count, Weather Location |
-| Diagnostic sensors | WiFi Signal, Uptime, Free Memory, IP Address, MAC Address |
+| Diagnostic sensors | Chip, IP Address, MAC Address; WiFi Signal, Uptime and Free Memory are disabled by default (they change at every poll) |
+| Update *Firmware* | The official firmware release the lamp runs, and the latest one |
 | Buttons | Rotate Right/Left, Persist Plugin, Start/Stop/Clear Schedule, Clear Storage |
 | Camera *Screen* | Preview of the matrix |
 | Notify *Message* | For `notify.send_message` |
 
 More automations and dashboard cards: [EXAMPLES.md](EXAMPLES.md).
+
+### Firmware updates
+
+The *Firmware* update entity compares the firmware of the lamp with the
+[releases of ikea-led-obegraensad](https://github.com/ph1p/ikea-led-obegraensad/releases)
+(read from GitHub every 6 hours) and installs the latest one over Wi-Fi,
+like the `/update` page of the lamp.
+
+- **Which board**: the lamp reports its chip family and the size of its
+  firmware (firmware with ElegantOTA 4); every official build of every board
+  has its own size, so the board and the version of an official build are
+  recognized by themselves. For other builds, choose the board in the
+  options. The *Chip* sensor and the *Hardware* of the device show it.
+- **Kept**: everything the lamp stores (Wi-Fi network, weather location,
+  time zone, NTP and MQTT settings, the persisted plugin, brightness).
+  The update writes only the inactive firmware slot; if it fails, the lamp
+  keeps the firmware it had.
+- **Replaced**: whatever was compiled into a custom build. The official
+  build has the default OTA credentials (`admin` / `ikea-led-wall`), DHCP
+  (no static IP: use *Reconfigure* if the address changes), the default pins
+  and plugins.
+- **ESP8266**: not supported: its Wi-Fi credentials are compiled into the
+  firmware and the official builds have none. Update those by USB.
+- Before flashing, the integration checks the size and the SHA-256 of the
+  download, that the image is for the chip of the board and that it fits;
+  the lamp checks its MD5.
 
 ### Upgrading from 0.5.x
 
@@ -154,8 +185,11 @@ The integration uses the [firmware API](https://github.com/ph1p/ikea-led-obegrae
 `GET /api/info`, `PATCH /api/plugin`, `PATCH /api/brightness`,
 `PATCH /api/power`, `GET /api/message`, `GET /api/removemessage`,
 `POST /api/schedule`, `GET /api/schedule/{start,stop,clear}`,
-`GET /api/storage/clear`, `GET /api/data`, `GET|POST /api/config`, and the
-WebSocket `ws://<host>/ws` (info events, `rotate`, `persist-plugin`).
+`GET /api/storage/clear`, `GET /api/data`, `GET|POST /api/config`,
+ElegantOTA (`GET /ota/metadata`, `/ota/start`, `POST /ota/upload`) and the
+WebSocket `ws://<host>/ws` (info events, `rotate`, `persist-plugin`). While
+the WebSocket is connected, commands are confirmed by the info events the
+lamp pushes, with no extra request.
 
 ## 🐛 Troubleshooting
 
@@ -165,6 +199,8 @@ WebSocket `ws://<host>/ws` (info events, `rotate`, `persist-plugin`).
   (and `DDP` for messages); check the log of Home Assistant.
 - **Rotate / persist fail**: they need the WebSocket; the error says when it
   is not connected (it reconnects by itself).
+- **Firmware update refused**: set the OTA user name and password of your
+  build in the options; choose the board there if it is not recognized.
 - Download the diagnostics of the integration entry when you open an issue.
 
 <!-- ha-marketplace:exclude-start -->

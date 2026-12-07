@@ -9,6 +9,7 @@ from freezegun.api import FrozenDateTimeFactory
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.const import CONF_HOST, STATE_UNAVAILABLE
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
     async_fire_time_changed,
@@ -19,6 +20,7 @@ from custom_components.ikea_obegransad_led.api import (
     IkeaObegransadLedConnectionError,
 )
 from custom_components.ikea_obegransad_led.const import (
+    CONF_BOARD,
     CONF_WEATHER_LOCATION,
     DOMAIN,
     SCAN_INTERVAL,
@@ -108,6 +110,7 @@ async def test_a_failed_weather_location_does_not_fail_the_setup(
     assert hass.states.get(SENSOR_WEATHER).state == "unknown"
 
 
+@pytest.mark.usefixtures("entity_registry_enabled_by_default")
 async def test_websocket_pushes_merge_into_the_state(
     hass: HomeAssistant,
     init_integration: MockConfigEntry,
@@ -199,3 +202,118 @@ async def test_newer_entries_are_not_migrated(hass: HomeAssistant) -> None:
     entry = MockConfigEntry(domain=DOMAIN, version=3, data={CONF_HOST: HOST})
 
     assert not await async_migrate_entry(hass, entry)
+
+
+SENSOR_CHIP = "sensor.ikea_obegransad_led_wall_light_chip"
+
+
+def _device(hass: HomeAssistant, entry: MockConfigEntry) -> dr.DeviceEntry:
+    (device,) = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)
+    return device
+
+
+async def test_the_chip_of_an_official_build(
+    hass: HomeAssistant, init_integration: MockConfigEntry
+) -> None:
+    state = hass.states.get(SENSOR_CHIP)
+
+    assert state.state == "ESP32"
+    assert state.attributes["board"] == "esp32dev"
+    assert state.attributes["board_source"] == "firmware"
+    assert state.attributes["firmware_version"] == "1.0.1"
+    assert _device(hass, init_integration).hw_version == "ESP32"
+
+
+async def test_the_chip_of_a_board_chosen_in_the_options(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_client: MagicMock,
+    mock_websocket: MagicMock,
+    ota_metadata: dict[str, Any],
+) -> None:
+    ota_metadata["fwu"] = 1234  # not an official build
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(SENSOR_CHIP).state == "ESP32"
+
+    hass.config_entries.async_update_entry(
+        config_entry, options={CONF_BOARD: "esp32s3"}
+    )
+    await hass.async_block_till_done()
+
+    assert hass.states.get(SENSOR_CHIP).state == "ESP32-S3"
+    assert hass.states.get(SENSOR_CHIP).attributes["board_source"] == "options"
+    assert _device(hass, config_entry).hw_version == "ESP32-S3"
+
+
+async def test_no_chip_without_ota_metadata(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_client: MagicMock,
+    mock_websocket: MagicMock,
+    push: Callable[[dict[str, Any]], None],
+) -> None:
+    mock_client.get_ota_metadata.return_value = None
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    push({"event": "info", "plugin": 1})
+    await hass.async_block_till_done()
+
+    assert hass.states.get(SENSOR_CHIP).state == "unknown"
+    assert _device(hass, config_entry).hw_version is None
+
+
+async def test_ota_metadata_is_read_again_after_a_restart(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    mock_client: MagicMock,
+    mock_websocket: MagicMock,
+    info: dict[str, Any],
+    freezer: FrozenDateTimeFactory,
+) -> None:
+    mock_client.get_ota_metadata.side_effect = IkeaObegransadLedConnectionError("x")
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    assert mock_client.get_ota_metadata.await_count == 1
+
+    async def poll() -> None:
+        freezer.tick(SCAN_INTERVAL)
+        async_fire_time_changed(hass)
+        await hass.async_block_till_done()
+
+    # It failed: asked again at the next poll.
+    mock_client.get_ota_metadata.side_effect = None
+    await poll()
+    assert mock_client.get_ota_metadata.await_count == 2
+    await poll()
+    assert mock_client.get_ota_metadata.await_count == 2  # read once
+    # The uptime went back: the lamp restarted (e.g. updated by hand).
+    mock_client.get_info.return_value = {**info, "uptime": 5}
+    await poll()
+    assert mock_client.get_ota_metadata.await_count == 3
+
+
+async def test_messages_switch_to_the_message_plugin_only_when_needed(
+    hass: HomeAssistant,
+    info: dict[str, Any],
+    config_entry: MockConfigEntry,
+    mock_client: MagicMock,
+    mock_websocket: MagicMock,
+) -> None:
+    info["plugin"] = 4  # DDP is active
+    assert await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+    coordinator = config_entry.runtime_data
+
+    assert await coordinator.async_activate_plugin("ddp")
+    mock_client.set_plugin.assert_not_called()
+
+    # Without the WebSocket the active plugin may be stale: set it anyway.
+    mock_websocket.connected = False
+    assert await coordinator.async_activate_plugin("DDP")
+    mock_client.set_plugin.assert_awaited_once_with(4)
+
+    # A plugin the list does not know (yet): asked to the lamp by name.
+    mock_client.set_plugin_by_name.return_value = False
+    assert not await coordinator.async_activate_plugin("Newer")
+    mock_client.set_plugin_by_name.assert_awaited_once_with("Newer")

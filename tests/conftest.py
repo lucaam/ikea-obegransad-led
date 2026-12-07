@@ -3,14 +3,21 @@
 from collections.abc import Callable, Generator
 from copy import deepcopy
 from typing import Any
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
 from homeassistant.const import CONF_HOST
 from homeassistant.core import HomeAssistant
 from pytest_homeassistant_custom_component.common import MockConfigEntry
+from pytest_homeassistant_custom_component.test_util.aiohttp import (
+    AiohttpClientMocker,
+)
 
 from custom_components.ikea_obegransad_led.const import CONF_WEATHER_LOCATION, DOMAIN
+from custom_components.ikea_obegransad_led.firmware import (
+    FirmwareRelease,
+    parse_releases,
+)
 
 HOST = "ikea-led.lan"
 
@@ -41,9 +48,92 @@ INFO: dict[str, Any] = {
 }
 
 
+#: Sizes of the official builds (as published for v1.2.0 and v1.0.1).
+BUILDS = {
+    "1.2.0": {
+        "esp32dev": 1563840,
+        "esp32-wemos": 1563856,
+        "esp32s3": 1490224,
+        "nodemcuv2": 761040,
+        "d1_mini": 761040,
+    },
+    "1.0.1": {"esp32dev": 1440704, "esp32-wemos": 1440720, "nodemcuv2": 643984},
+}
+ASSET_NAMES = {
+    "esp32dev": "esp32dev_firmware.bin",
+    "esp32-wemos": "ESP32-wemos_firmware.bin",
+    "esp32s3": "esp32s3_firmware.bin",
+    "nodemcuv2": "nodemcuv2_firmware.bin",
+    "d1_mini": "d1_mini_firmware.bin",
+}
+DOWNLOAD = "https://github.com/ph1p/ikea-led-obegraensad/releases/download"
+
+#: /ota/metadata of an ESP32 DevKit running the official build of v1.0.1.
+OTA_METADATA: dict[str, Any] = {
+    "hw": "ESP32",
+    "ar": True,
+    "fwa": 1900544,
+    "fsa": 262144,
+    "fwu": BUILDS["1.0.1"]["esp32dev"],
+}
+
+
+def releases_payload() -> list[dict[str, Any]]:
+    """The GitHub API answer for the firmware releases."""
+    return [
+        {
+            "tag_name": f"v{version}",
+            "draft": False,
+            "prerelease": False,
+            "html_url": f"https://github.com/ph1p/ikea-led-obegraensad/releases/tag/v{version}",
+            "body": f"## {version}\n\n* things",
+            "assets": [
+                {
+                    "name": ASSET_NAMES[board],
+                    "size": size,
+                    "digest": None,
+                    "browser_download_url": (
+                        f"{DOWNLOAD}/v{version}/{ASSET_NAMES[board]}"
+                    ),
+                }
+                for board, size in builds.items()
+            ],
+        }
+        for version, builds in BUILDS.items()
+    ]
+
+
 @pytest.fixture(autouse=True)
 def auto_enable_custom_integrations(enable_custom_integrations: None) -> None:
     """Load the integration from custom_components/."""
+
+
+@pytest.fixture
+def entity_registry_enabled_by_default() -> Generator[None]:
+    """Create the entities that are disabled by default enabled."""
+    with patch(
+        "homeassistant.helpers.entity.Entity.entity_registry_enabled_default",
+        new_callable=PropertyMock,
+        return_value=True,
+    ):
+        yield
+
+
+@pytest.fixture(autouse=True)
+def mock_releases() -> Generator[AsyncMock]:
+    """The firmware releases on GitHub (no network in the tests)."""
+    releases: list[FirmwareRelease] = parse_releases(releases_payload())
+    with patch(
+        "custom_components.ikea_obegransad_led.coordinator.async_fetch_releases",
+        return_value=releases,
+    ) as fetch:
+        yield fetch
+
+
+@pytest.fixture
+def ota_metadata() -> dict[str, Any]:
+    """/ota/metadata of the fake lamp (change it before the setup)."""
+    return deepcopy(OTA_METADATA)
 
 
 @pytest.fixture
@@ -53,7 +143,9 @@ def info() -> dict[str, Any]:
 
 
 @pytest.fixture
-def mock_client(info: dict[str, Any]) -> Generator[MagicMock]:
+def mock_client(
+    info: dict[str, Any], ota_metadata: dict[str, Any]
+) -> Generator[MagicMock]:
     """The REST client of the integration and of the config flow."""
     with (
         patch(
@@ -72,6 +164,8 @@ def mock_client(info: dict[str, Any]) -> Generator[MagicMock]:
         client.get_config.return_value = {"weatherLocation": "Milan"}
         client.get_display_data.return_value = bytes(range(256))
         client.set_plugin_by_name.return_value = True
+        client.set_weather_location.return_value = True
+        client.get_ota_metadata.return_value = ota_metadata
         yield client
 
 
@@ -118,11 +212,16 @@ def config_entry(hass: HomeAssistant) -> MockConfigEntry:
 @pytest.fixture
 async def init_integration(
     hass: HomeAssistant,
+    aioclient_mock: AiohttpClientMocker,
     config_entry: MockConfigEntry,
     mock_client: MagicMock,
     mock_websocket: MagicMock,
 ) -> MockConfigEntry:
-    """The integration, set up with the fake lamp."""
+    """The integration, set up with the fake lamp.
+
+    aioclient_mock first: the HTTP session of Home Assistant (firmware
+    downloads) is the mocked one.
+    """
     assert await hass.config_entries.async_setup(config_entry.entry_id)
     await hass.async_block_till_done()
     return config_entry

@@ -23,7 +23,7 @@ class IkeaObegransadLedButtonEntityDescription(ButtonEntityDescription):
     """A button and what pressing it does."""
 
     press_fn: Callable[[IkeaObegransadLedDataUpdateCoordinator], Awaitable[None]]
-    #: Refresh the state afterwards (the WebSocket commands push it).
+    #: Bring the state up to date afterwards (the WebSocket commands push it).
     refresh: bool = True
 
 
@@ -106,4 +106,4 @@ class IkeaObegransadLedButton(IkeaObegransadLedEntity, ButtonEntity):
         """Send the command."""
         await self.entity_description.press_fn(self.coordinator)
         if self.entity_description.refresh:
-            await self.coordinator.async_request_refresh()
+            await self.coordinator.async_command_done()

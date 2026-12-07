@@ -27,8 +27,14 @@ from `main` (`scripts/release/version.py`, tested in
 | `chore`, `docs`, `ci`, `test`, `style`, `refactor`, `build` except `build(deps)` (so also `chore(deps)`, `ci(deps)`) | none |
 
 The highest level among the commits since the last tag wins. Merge commits
-are ignored. Breaking changes come first in the notes: say what users must
-do in the `BREAKING CHANGE:` footer.
+are ignored.
+
+Breaking changes come first in the notes, which Home Assistant shows in the
+update of the integration. A squash merge has no commit body, so for a pull
+request with `!` in the title write the text in its **description**: a
+paragraph that starts with `BREAKING CHANGE: ` and says what users must do
+(list items keep their lines). The `commitlint` check fails without it, and
+the *Version* job puts it in the notes (`version.py plan --pr-notes`).
 
 Preview locally (the tags are needed: `git fetch --tags`):
 

@@ -1,5 +1,10 @@
-"""REST client of the ikea-led-obegraensad firmware (http://<host>/api)."""
+"""REST client of the ikea-led-obegraensad firmware (http://<host>/api).
 
+Also the over-the-air update of the firmware (ElegantOTA: /ota/*).
+"""
+
+import base64
+import hashlib
 import json
 import logging
 from http import HTTPStatus
@@ -10,6 +15,8 @@ import aiohttp
 _LOGGER = logging.getLogger(__name__)
 
 REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=10)
+#: Writing ~1.5 MB to the flash over Wi-Fi.
+UPLOAD_TIMEOUT = aiohttp.ClientTimeout(total=300)
 #: Size of the raw display data of /api/data (one byte per pixel, 16x16).
 DISPLAY_PIXELS = 256
 
@@ -26,6 +33,10 @@ class IkeaObegransadLedResponseError(IkeaObegransadLedError):
     """The lamp answered with an error or with an unexpected payload."""
 
 
+class IkeaObegransadLedAuthError(IkeaObegransadLedError):
+    """The lamp refused the OTA credentials."""
+
+
 class IkeaObegransadLedApiClient:
     """Talk to the lamp over its REST API.
 
@@ -38,22 +49,31 @@ class IkeaObegransadLedApiClient:
         """Store the session and the host of the lamp."""
         self.session = session
         self.host = host
-        self.base_url = f"http://{host}/api"
+        self.base_url = f"http://{host}"
 
-    async def _send(
+    async def _send(  # noqa: PLR0913
         self,
         method: str,
-        endpoint: str,
+        path: str,
         *,
         params: dict[str, Any] | None = None,
         json_body: dict[str, Any] | None = None,
+        data: Any = None,
+        headers: dict[str, str] | None = None,
+        client_timeout: aiohttp.ClientTimeout = REQUEST_TIMEOUT,
     ) -> tuple[int, bytes]:
-        """Send a request; the status and the body of the response."""
-        url = f"{self.base_url}/{endpoint}"
+        """Send a request to ``path``; the status and the body of the response."""
+        url = f"{self.base_url}{path}"
         _LOGGER.debug("%s %s params=%s json=%s", method, url, params, json_body)
         try:
             async with self.session.request(
-                method, url, params=params, json=json_body, timeout=REQUEST_TIMEOUT
+                method,
+                url,
+                params=params,
+                json=json_body,
+                data=data,
+                headers=headers,
+                timeout=client_timeout,
             ) as response:
                 return response.status, await response.read()
         except TimeoutError as err:
@@ -73,7 +93,7 @@ class IkeaObegransadLedApiClient:
     ) -> dict[str, Any]:
         """Send a request and return its JSON object."""
         status, body = await self._send(
-            method, endpoint, params=params, json_body=json_body
+            method, f"/api/{endpoint}", params=params, json_body=json_body
         )
         try:
             payload = json.loads(body) if body else None
@@ -102,15 +122,22 @@ class IkeaObegransadLedApiClient:
         """Replace the configuration of the lamp."""
         return await self._request("POST", "config", json_body=config)
 
-    async def set_weather_location(self, location: str) -> None:
-        """Change the location of the Weather plugin."""
+    async def set_weather_location(self, location: str) -> bool:
+        """Change the location of the Weather plugin; False if it was already set.
+
+        The lamp writes its configuration to the flash: it is only sent when
+        the location changes.
+        """
         config = await self.get_config()
+        if config.get("weatherLocation") == location:
+            return False
         config["weatherLocation"] = location
         await self.set_config(config)
+        return True
 
     async def get_display_data(self) -> bytes:
         """The raw display: one brightness byte (0-255) per pixel."""
-        status, body = await self._send("GET", "data")
+        status, body = await self._send("GET", "/api/data")
         if status != HTTPStatus.OK:
             msg = f"/api/data answered {status}"
             raise IkeaObegransadLedResponseError(msg)
@@ -196,3 +223,60 @@ class IkeaObegransadLedApiClient:
     async def clear_storage(self) -> None:
         """Erase the settings stored on the lamp."""
         await self._request("GET", "storage/clear")
+
+    # -- firmware (ElegantOTA) -----------------------------------------------
+    async def get_ota_metadata(self) -> dict[str, Any] | None:
+        """Chip family and flash sizes; None for firmware without ElegantOTA 4.
+
+        ``hw`` (``ESP32`` or ``ESP8266``), ``fwa`` (bytes available for a
+        firmware), ``fwu`` (size of the running firmware). No credentials
+        needed.
+        """
+        status, body = await self._send("GET", "/ota/metadata")
+        if status != HTTPStatus.OK:
+            return None
+        try:
+            metadata = json.loads(body)
+        except ValueError:
+            return None
+        return metadata if isinstance(metadata, dict) else None
+
+    async def upload_firmware(
+        self, firmware: bytes, *, username: str, password: str
+    ) -> None:
+        """Flash ``firmware``; the lamp checks its MD5 and restarts with it."""
+        # HTTP Basic authentication (aiohttp.BasicAuth is deprecated in the
+        # aiohttp of Home Assistant 2026, its replacement missing in 2024.12).
+        token = base64.b64encode(f"{username}:{password}".encode()).decode()
+        auth = {"Authorization": f"Basic {token}"}
+        # The digest ElegantOTA checks the upload with: not a security measure.
+        digest = hashlib.md5(firmware).hexdigest()  # noqa: S324
+        status, body = await self._send(
+            "GET", "/ota/start", params={"mode": "fr", "hash": digest}, headers=auth
+        )
+        self._check_ota(status, body)
+        form = aiohttp.FormData()
+        form.add_field(
+            "file",
+            firmware,
+            filename="firmware.bin",
+            content_type="application/octet-stream",
+        )
+        status, body = await self._send(
+            "POST",
+            "/ota/upload",
+            data=form,
+            headers=auth,
+            client_timeout=UPLOAD_TIMEOUT,
+        )
+        self._check_ota(status, body)
+
+    @staticmethod
+    def _check_ota(status: int, body: bytes) -> None:
+        if status == HTTPStatus.UNAUTHORIZED:
+            msg = "the lamp refused the OTA user name or password"
+            raise IkeaObegransadLedAuthError(msg)
+        if status != HTTPStatus.OK:
+            detail = body.decode("utf-8", "replace").strip()[:200]
+            msg = f"the update failed ({status}): {detail}"
+            raise IkeaObegransadLedResponseError(msg)
