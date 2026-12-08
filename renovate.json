@@ -1,9 +1,11 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
-    "Every merge to main is released by .github/workflows/release.yml according to its Conventional Commit type.",
-    "The integration has no Python requirement of its own (manifest.json: requirements []). Its only runtime dependencies are those bundled into the dashboard card (package.json dependencies): fix(deps), released as a patch.",
-    "Everything else is tooling: chore(deps) for the test, lint and build tools, ci(deps) for GitHub Actions; neither releases anything.",
+    "Every merge to main is released by .github/workflows/release.yml according to its Conventional Commit type (RELEASE.md).",
+    "Once a day (before 6:00, Europe/Rome) Renovate updates at most two grouped pull requests, and merges each of them once every required check passes:",
+    "- what ships in the release zip, the dependencies of package.json bundled into the dashboard card: fix(deps), a patch release;",
+    "- everything else is tooling (tests, linters, build tools, pre-commit hooks, GitHub Actions): chore(deps), no release (it ships with the next one).",
+    "Major updates come one by one and wait for a review. New versions on npm and PyPI wait 3 days before Renovate proposes them.",
     "The minimum Home Assistant of the tests (requirements-test-min.txt) follows hacs.json and is raised by hand."
   ],
   "extends": [
@@ -12,9 +14,15 @@
     "helpers:pinGitHubActionDigests"
   ],
   "timezone": "Europe/Rome",
+  "schedule": [
+    "* 0-5 * * *"
+  ],
   "pre-commit": {
     "enabled": true
   },
+  "automergeType": "pr",
+  "automergeStrategy": "squash",
+  "platformAutomerge": false,
   "packageRules": [
     {
       "description": "Tooling by default: chore(deps), no release",
@@ -25,11 +33,49 @@
       "semanticCommitScope": "deps"
     },
     {
-      "description": "GitHub Actions: ci(deps), no release",
+      "description": "Bundled into the dashboard card (package.json dependencies): fix(deps), so that the release ships it",
       "matchFileNames": [
-        ".github/workflows/**"
+        "package.json"
       ],
-      "semanticCommitType": "ci"
+      "matchDepTypes": [
+        "dependencies"
+      ],
+      "semanticCommitType": "fix"
+    },
+    {
+      "description": "Non-major updates of the tooling: one pull request a day, merged once the checks pass",
+      "matchUpdateTypes": [
+        "minor",
+        "patch",
+        "digest",
+        "pin",
+        "pinDigest"
+      ],
+      "groupName": "tooling",
+      "automerge": true
+    },
+    {
+      "description": "Non-major updates of what the dashboard card bundles: one pull request a day, merged once the checks pass (a patch release)",
+      "matchFileNames": [
+        "package.json"
+      ],
+      "matchDepTypes": [
+        "dependencies"
+      ],
+      "matchUpdateTypes": [
+        "minor",
+        "patch"
+      ],
+      "groupName": "dashboard card dependencies",
+      "automerge": true
+    },
+    {
+      "description": "A new version waits 3 days: time for a broken or malicious release to be pulled",
+      "matchDatasources": [
+        "npm",
+        "pypi"
+      ],
+      "minimumReleaseAge": "3 days"
     },
     {
       "description": "The oldest Home Assistant the tests run against: raised by hand, together with homeassistant in hacs.json",
@@ -48,63 +94,6 @@
         "major"
       ],
       "enabled": false
-    },
-    {
-      "description": "Test, lint and build tools (requirements, pre-commit hooks, package.json): one weekly pull request",
-      "matchFileNames": [
-        "requirements-*.txt",
-        ".pre-commit-config.yaml",
-        "package.json"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "groupName": "dev tools",
-      "schedule": [
-        "* 0-5 * * 1"
-      ]
-    },
-    {
-      "description": "Bundled into the dashboard card (package.json dependencies): fix(deps), so that the release ships it",
-      "matchFileNames": [
-        "package.json"
-      ],
-      "matchDepTypes": [
-        "dependencies"
-      ],
-      "semanticCommitType": "fix",
-      "groupName": "dashboard card dependencies",
-      "schedule": [
-        "* 0-5 * * 1"
-      ]
-    },
-    {
-      "description": "ruff is pinned twice (requirements-lint.txt and .pre-commit-config.yaml): always updated together",
-      "matchPackageNames": [
-        "ruff",
-        "astral-sh/ruff-pre-commit"
-      ],
-      "groupName": "ruff",
-      "schedule": [
-        "* 0-5 * * 1"
-      ]
-    },
-    {
-      "description": "GitHub Actions: one weekly pull request for the non-major updates",
-      "matchFileNames": [
-        ".github/workflows/**"
-      ],
-      "matchUpdateTypes": [
-        "minor",
-        "patch",
-        "digest"
-      ],
-      "groupName": "CI",
-      "schedule": [
-        "* 0-5 * * 1"
-      ]
     }
   ]
 }
