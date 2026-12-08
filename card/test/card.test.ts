@@ -281,6 +281,63 @@ describe("loading", () => {
     expect(text()).toContain("Rain · 47%");
   });
 
+  it("says when the lamp cannot be reached, and tries again by itself", async () => {
+    // The card's own timer: faked before it starts (short waits still pass).
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"], shouldAdvanceTime: true });
+    const hass = fakeHass();
+    hass.callWS.mockRejectedValueOnce({ code: "unavailable", message: "cannot be reached" });
+    const { card, text } = await setup({ hass, config: { name: "Studio" } });
+    expect(text()).toContain(
+      "Cannot reach Studio: Home Assistant keeps trying, and the card shows it as soon as it is back.",
+    );
+    expect(hass.callWS).toHaveBeenCalledTimes(1);
+
+    // No change in Home Assistant needed: the timer looks again.
+    await vi.advanceTimersByTimeAsync(RETRY_DELAY);
+    await card.updateComplete;
+    await vi.advanceTimersByTimeAsync(0);
+    await card.updateComplete;
+    expect(hass.callWS).toHaveBeenCalledTimes(2);
+    expect(text()).toContain("Rain · 47%");
+  });
+
+  it("names an unreachable lamp after its light", async () => {
+    const unavailable = { code: "unavailable", message: "cannot be reached" };
+    const named = fakeHass(new Error(), {
+      states: {
+        "light.wall": {
+          entity_id: "light.wall",
+          state: "unavailable",
+          attributes: { friendly_name: "Wall light" },
+        },
+      },
+    });
+    named.callWS.mockRejectedValue(unavailable);
+    expect((await setup({ hass: named })).text()).toContain("Cannot reach Wall light:");
+
+    const odd = fakeHass(new Error(), {
+      states: {
+        "light.wall": { entity_id: "light.wall", state: "unavailable", attributes: { friendly_name: 7 } },
+      },
+    });
+    odd.callWS.mockRejectedValue(unavailable);
+    expect((await setup({ hass: odd })).text()).toContain("Cannot reach light.wall:");
+
+    const unknown = fakeHass();
+    unknown.callWS.mockRejectedValue(unavailable);
+    expect((await setup({ hass: unknown })).text()).toContain("Cannot reach light.wall:");
+  });
+
+  it("takes any other failure for a light that is not of a lamp", async () => {
+    for (const failure of ["timeout", null, { message: "no code" }]) {
+      const hass = fakeHass();
+      hass.callWS.mockRejectedValue(failure);
+      const { text } = await setup({ hass });
+      expect(text()).toContain("light.wall is not a loaded IKEA OBEGRÄNSAD Led lamp.");
+      document.body.replaceChildren();
+    }
+  });
+
   it("follows a new light right away", async () => {
     const hass = fakeHass(new Error("not found"));
     const { card } = await setup({ hass });

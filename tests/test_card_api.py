@@ -9,7 +9,9 @@ from unittest.mock import AsyncMock, MagicMock, patch
 import pytest
 from freezegun.api import FrozenDateTimeFactory
 from homeassistant.auth.permissions import PolicyPermissions
+from homeassistant.config_entries import ConfigEntryDisabler, ConfigEntryState
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import entity_registry as er
 from homeassistant.setup import async_setup_component
 from pytest_homeassistant_custom_component.common import (
     MockConfigEntry,
@@ -17,10 +19,14 @@ from pytest_homeassistant_custom_component.common import (
 )
 from pytest_homeassistant_custom_component.typing import WebSocketGenerator
 
+from custom_components.ikea_obegransad_led.api import (
+    IkeaObegransadLedConnectionError,
+)
 from custom_components.ikea_obegransad_led.card import (
     CARD_URL,
     async_register_card,
 )
+from custom_components.ikea_obegransad_led.const import DOMAIN
 from custom_components.ikea_obegransad_led.ws_api import (
     FRAME_INTERVAL,
     FrameForwarder,
@@ -406,6 +412,74 @@ async def test_a_lamp_that_is_not_loaded(
         type="ikea_obegransad_led/subscribe", entry_id=config_entry.entry_id
     )
 
+    assert answer["error"]["code"] == "not_found"
+
+
+async def _unreachable_lamp(
+    hass: HomeAssistant, config_entry: MockConfigEntry, mock_client: MagicMock
+) -> str:
+    """A lamp known from earlier runs that cannot be reached now: its light."""
+    light = (
+        er.async_get(hass)
+        .async_get_or_create(
+            "light", DOMAIN, config_entry.entry_id, config_entry=config_entry
+        )
+        .entity_id
+    )
+    mock_client.get_info.side_effect = IkeaObegransadLedConnectionError("down")
+    assert not await hass.config_entries.async_setup(config_entry.entry_id)
+    assert config_entry.state is ConfigEntryState.SETUP_RETRY
+    return light
+
+
+@pytest.mark.usefixtures("mock_websocket")
+async def test_a_lamp_that_cannot_be_reached(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    mock_client: MagicMock,
+) -> None:
+    light = await _unreachable_lamp(hass, config_entry, mock_client)
+    _, call = await _ws(hass, hass_ws_client)
+
+    answer = await call(type="ikea_obegransad_led/lamp", entity_id=light)
+
+    # The card says so and tries again.
+    assert answer["error"]["code"] == "unavailable"
+
+
+@pytest.mark.usefixtures("mock_websocket")
+async def test_users_who_cannot_read_an_unreachable_lamp(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    mock_client: MagicMock,
+) -> None:
+    light = await _unreachable_lamp(hass, config_entry, mock_client)
+    _, call = await _ws(hass, hass_ws_client)
+
+    with patch.object(PolicyPermissions, "check_entity", return_value=False):
+        answer = await call(type="ikea_obegransad_led/lamp", entity_id=light)
+
+    assert answer["error"]["code"] == "unauthorized"
+
+
+@pytest.mark.usefixtures("mock_websocket")
+async def test_a_disabled_lamp_is_not_found(
+    hass: HomeAssistant,
+    config_entry: MockConfigEntry,
+    hass_ws_client: WebSocketGenerator,
+    mock_client: MagicMock,
+) -> None:
+    light = await _unreachable_lamp(hass, config_entry, mock_client)
+    assert await hass.config_entries.async_set_disabled_by(
+        config_entry.entry_id, ConfigEntryDisabler.USER
+    )
+    _, call = await _ws(hass, hass_ws_client)
+
+    answer = await call(type="ikea_obegransad_led/lamp", entity_id=light)
+
+    # Home Assistant is not trying: nothing to wait for.
     assert answer["error"]["code"] == "not_found"
 
 

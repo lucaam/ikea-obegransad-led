@@ -34,6 +34,14 @@ PLUGIN_OPTIONS = {
     "artnet_universe": ("artnet", "universe", 0, 255),
 }
 DRAW_ACTIONS = ("pixel", "screen", "clear", "persist", "load")
+#: The lamp exists but cannot be reached now: try again later.
+ERR_UNAVAILABLE = "unavailable"
+#: Entry states of a lamp that Home Assistant is still trying to reach.
+RETRYING = (
+    ConfigEntryState.NOT_LOADED,
+    ConfigEntryState.SETUP_IN_PROGRESS,
+    ConfigEntryState.SETUP_RETRY,
+)
 BYTE = vol.All(vol.Coerce(int), vol.Range(min=0, max=255))
 
 
@@ -108,18 +116,29 @@ def ws_lamp(
     """The lamp of an entity: its entry, its entities by key, its state.
 
     Users who can read its light get it (the card needs no more: not the
-    address of the lamp, for instance).
+    address of the lamp, for instance). A lamp Home Assistant cannot reach
+    yet gives ``unavailable``: the card tries again.
     """
     registry = er.async_get(hass)
     entity = registry.async_get(msg["entity_id"])
     entry = (
-        _loaded_entry(hass, entity.config_entry_id)
+        hass.config_entries.async_get_entry(entity.config_entry_id)
         if entity is not None
         and entity.platform == DOMAIN
         and entity.config_entry_id is not None
         else None
     )
-    if entry is None:
+    if entry is not None and entry.disabled_by is None and entry.state in RETRYING:
+        if not connection.user.permissions.check_entity(msg["entity_id"], POLICY_READ):
+            raise Unauthorized(entity_id=msg["entity_id"], permission=POLICY_READ)
+        connection.send_error(
+            msg["id"],
+            ERR_UNAVAILABLE,
+            f"The lamp of {msg['entity_id']} cannot be reached yet: Home "
+            "Assistant keeps trying",
+        )
+        return
+    if entry is None or entry.state is not ConfigEntryState.LOADED:
         connection.send_error(
             msg["id"],
             websocket_api.ERR_NOT_FOUND,
@@ -335,7 +354,7 @@ async def _send_event(
     else:
         connection.send_error(
             msg_id,
-            "unavailable",
+            ERR_UNAVAILABLE,
             f"The WebSocket of the lamp at {coordinator.client.host} is not "
             "connected: try again in a few seconds",
         )
