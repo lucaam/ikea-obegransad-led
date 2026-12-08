@@ -97,14 +97,31 @@ gh workflow run release.yml --ref main -f bump=patch
 
 ## Dependencies (Renovate)
 
-The integration has no runtime dependency of its own (`requirements` in
-`manifest.json` is empty: aiohttp and Pillow come with Home Assistant), so
-Renovate only updates tooling, which releases nothing:
+Renovate (`renovate.json`) updates the dependencies every day and merges
+its updates by itself once every required check passes. The release follows
+the Conventional Commit type, as for any pull request:
 
-- test and lint tools (`requirements-*.txt`, pre-commit hooks, commitlint):
-  `chore(deps)`, one weekly pull request; ruff (pinned twice) in its own;
-- GitHub Actions: `ci(deps)`, one weekly pull request for the non-major
-  updates, majors one by one.
+| What | Pull request | When merged |
+| --- | --- | --- |
+| Bundled into the dashboard card, so in the release zip: the `dependencies` of `package.json` (`lit`) | `fix(deps): update dashboard card dependencies`, minor and patch updates together | a **patch release** |
+| Tooling: test and lint tools (`requirements-*.txt`), build tools (`devDependencies`), pre-commit hooks, GitHub Actions | `chore(deps): update tooling`, minor, patch and digest updates together | no release: the update ships with the next one |
+| A major update of anything | one pull request each, `chore(deps)` or `fix(deps)` as above | not merged by Renovate: review it, merge it by hand |
+
+- **When**: Renovate creates and updates its branches every day before
+  6:00 (Europe/Rome). The checks run on the pull request; once all of them
+  pass, Renovate merges it (squash) at one of its next runs, usually within
+  a few hours. It merges one pull request per run.
+- **A failing check** stops the merge: the pull request stays open with the
+  failure, and Renovate keeps adding the next updates to it. Fix it on its
+  branch, or exclude the culprit in `renovate.json` (Renovate's *Dependency
+  Dashboard* issue lists what is pending).
+- **3 days** pass between a new version on npm or PyPI and its update, time
+  for a broken or malicious release to be pulled.
+- **No approval** is needed for Renovate: the ruleset `main: reviews`, which
+  requires one, lets the Renovate app bypass it (`pull_request` mode). The
+  status checks of the ruleset `main` apply to Renovate too.
+- The integration itself has no Python requirement (`requirements` in
+  `manifest.json` is empty: aiohttp and Pillow come with Home Assistant).
 
 `requirements-test-min.txt` (the oldest Home Assistant the tests run
 against) is not updated by Renovate: raise it together with `homeassistant`
@@ -132,13 +149,16 @@ If the last merge had `[skip ci]` too, start the release by hand:
 
 1. *Settings → General → Pull Requests*: allow only **squash merging**, with
    *Pull request title* as the default commit message (otherwise a single
-   commit's message, which no check lints, would be used). Allow auto-merge
-   if you want Renovate to merge its updates.
-2. *Settings → Rules → Rulesets → main*: allow only the `squash` merge
-   method and require the status checks `Tests (latest Home Assistant)`,
-   `Tests (minimum Home Assistant)`, `Python linters`,
-   `GitHub Actions linter (actionlint)`, `Hassfest`, `HACS validation`,
-   `Release dry run` and `commitlint`.
+   commit's message, which no check lints, would be used).
+2. *Settings → Rules → Rulesets → main*: require a pull request (no
+   approvals), allow only the `squash` merge method and require the status
+   checks `Tests (latest Home Assistant)`, `Tests (minimum Home Assistant)`,
+   `Dashboard card`, `Python linters`, `GitHub Actions linter (actionlint)`,
+   `Hassfest`, `HACS validation`, `Release dry run`, `commitlint` and
+   `GitGuardian Security Checks`.
+   A second ruleset, `main: reviews`, requires one approval, with the
+   Renovate app in its bypass list (*For pull requests only*): Renovate
+   merges its updates without a review, never without the checks.
 3. *Settings → Rules → Rulesets → New tag ruleset* (recommended): name
    `release tags`, target `v*`, rules *Restrict updates*, *Restrict
    deletions* and *Block force pushes*. Nobody can move or delete the tag of
