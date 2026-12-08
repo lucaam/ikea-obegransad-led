@@ -65,9 +65,7 @@ def _check_light(
 ) -> None:
     """The user must have ``permission`` on the light of the lamp."""
     light = er.async_get(hass).async_get_entity_id("light", DOMAIN, entry_id)
-    if light is None or not connection.user.permissions.check_entity(
-        light, permission
-    ):
+    if light is None or not connection.user.permissions.check_entity(light, permission):
         raise Unauthorized(entity_id=light, permission=permission)
 
 
@@ -322,9 +320,7 @@ async def ws_plugin_option(
             f"{msg['option']} goes from {minimum} to {maximum}",
         )
         return
-    await _send_event(
-        coordinator, connection, msg["id"], event, {field: msg["value"]}
-    )
+    await _send_event(coordinator, connection, msg["id"], event, {field: msg["value"]})
 
 
 async def _send_event(
