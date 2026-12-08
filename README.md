@@ -165,9 +165,9 @@ name: Living room                                  # optional
 sections: [draw, message, schedule, night, options] # optional: all by default
 ```
 
-| The live display (a real lamp) | Drawing | The plugin schedule |
+| The live display (a real lamp) | Drawing (a real lamp) | The plugin schedule |
 | --- | --- | --- |
-| <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-live.png" alt="The card on a real lamp running Meteor Shower: power, brightness, the live display, the plugin, rotation and the sections" width="260"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-drawing.png" alt="Drawing on the display of the lamp with the Draw plugin" width="260"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-schedule.png" alt="The plugin schedule being edited" width="260"> |
+| <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-live.png" alt="The card on a real lamp running Meteor Shower: power, brightness, the live display, the plugin, rotation and the sections" width="260"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-drawing.png" alt="Drawing on a real lamp with the Draw plugin, from the Draw section of the card" width="260"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-schedule.png" alt="The plugin schedule being edited" width="260"> |
 
 - **Display**: what the lamp shows, live and turned like the lamp. Home
   Assistant relays it (at most 20 frames per second), so it also works away
@@ -199,9 +199,12 @@ The *Firmware* update entity compares the firmware of the lamp with the
 (read from GitHub every 6 hours) and installs the latest one over Wi-Fi,
 like the `/update` page of the lamp.
 
-| The device: firmware and chip recognized | After the update, with the scheduled brightness |
-| --- | --- |
-| <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/device-info.png" alt="Device info showing firmware 1.2.0 and hardware ESP32" width="320"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/configuration.png" alt="The firmware up to date and the scheduled brightness level and times" width="320"> |
+| The device: firmware and chip recognized | After the update, with the scheduled brightness | The update and its release notes |
+| --- | --- | --- |
+| <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/device-info.png" alt="Device info showing firmware 1.2.0 and hardware ESP32" width="320"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/configuration.png" alt="The firmware up to date and the scheduled brightness level and times" width="320"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/firmware-update.png" alt="The firmware update offering release 1.2.0 with its release notes" width="260"> |
+
+In the third picture the lamp runs a test build, which the integration does
+not recognize ("unknown"): the update installs the official release over it.
 
 - **Which board**: the lamp reports its chip family and the size of its
   firmware (firmware with ElegantOTA 4); every official build of every board
