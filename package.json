@@ -2,12 +2,23 @@
   "name": "ikea-obegransad-led-dev",
   "version": "0.0.0",
   "private": true,
-  "description": "Development tools only: commitlint for the commit messages and pull request titles.",
+  "description": "Development tools (commitlint) and the dashboard card of the integration (card/).",
   "devDependencies": {
     "@commitlint/cli": "^21.0.0",
-    "@commitlint/config-conventional": "^21.0.0"
+    "@commitlint/config-conventional": "^21.0.0",
+    "@vitest/coverage-v8": "^4.1.12",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^20.14.6",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12"
   },
   "scripts": {
-    "commitlint": "commitlint"
+    "commitlint": "commitlint",
+    "card:build": "esbuild card/src/index.ts --bundle --minify --format=esm --target=es2021 --legal-comments=none --outfile=custom_components/ikea_obegransad_led/frontend/ikea-obegransad-card.js",
+    "card:check": "tsc -p card",
+    "card:test": "vitest run --config card/vitest.config.mts --coverage"
+  },
+  "dependencies": {
+    "lit": "^3.3.3"
   }
 }

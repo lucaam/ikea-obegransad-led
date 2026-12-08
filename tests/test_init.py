@@ -317,3 +317,43 @@ async def test_messages_switch_to_the_message_plugin_only_when_needed(
     mock_client.set_plugin_by_name.return_value = False
     assert not await coordinator.async_activate_plugin("Newer")
     mock_client.set_plugin_by_name.assert_awaited_once_with("Newer")
+
+
+async def test_display_data_of_info_events(
+    hass: HomeAssistant,
+    init_integration: MockConfigEntry,
+    push: Callable[[dict[str, Any]], None],
+) -> None:
+    coordinator = init_integration.runtime_data
+    frames: list[bytes] = []
+    unsubscribe = coordinator.async_subscribe_frames(frames.append)
+
+    push({"event": "info", "data": [0] * 255 + [9]})
+    push({"event": "info", "data": [300] * 256})  # not bytes: ignored
+    push({"event": "info", "data": [1, 2]})  # not a display: ignored
+
+    assert frames == [bytes([0] * 255 + [9])]
+    assert coordinator.frame == bytes([0] * 255 + [9])
+    unsubscribe()
+    await hass.async_block_till_done()
+
+
+async def test_the_live_preview_follows_its_viewers(
+    hass: HomeAssistant, init_integration: MockConfigEntry, mock_websocket: MagicMock
+) -> None:
+    coordinator = init_integration.runtime_data
+
+    first = coordinator.async_subscribe_frames(lambda frame: None)
+    second = coordinator.async_subscribe_frames(lambda frame: None)
+    await hass.async_block_till_done()
+    first()  # someone still watches
+    await hass.async_block_till_done()
+    assert [c.kwargs for c in mock_websocket.set_live_preview.await_args_list] == [
+        {"enabled": True}
+    ]
+
+    second()
+    await hass.async_block_till_done()
+    assert mock_websocket.set_live_preview.await_args_list[-1].kwargs == {
+        "enabled": False
+    }

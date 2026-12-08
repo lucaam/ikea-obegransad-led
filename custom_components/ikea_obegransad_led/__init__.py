@@ -14,6 +14,7 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.typing import ConfigType
 
 from .api import IkeaObegransadLedApiClient, IkeaObegransadLedError
+from .card import async_register_card
 from .const import (
     CONF_WEATHER_LOCATION,
     DOMAIN,
@@ -28,6 +29,7 @@ from .coordinator import (
 )
 from .services import async_setup_services
 from .websocket import IkeaObegransadWebSocket
+from .ws_api import async_register_websocket_api
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,8 +37,10 @@ CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:  # noqa: ARG001
-    """Register the service actions (shared by every lamp)."""
+    """Register what every lamp shares: actions, the card and its API."""
     async_setup_services(hass)
+    async_register_websocket_api(hass)
+    await async_register_card(hass)
     return True
 
 
@@ -68,6 +72,7 @@ async def async_setup_entry(
     entry.runtime_data = coordinator
     websocket.set_listener(coordinator.async_handle_push)
     websocket.set_connection_listener(coordinator.async_websocket_connection)
+    websocket.set_frame_listener(coordinator.async_handle_frame)
     # Cancelled by Home Assistant when the entry is unloaded.
     entry.async_create_background_task(
         hass, websocket.listen_forever(), f"{DOMAIN} websocket {host}"

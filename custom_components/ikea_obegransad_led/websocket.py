@@ -2,7 +2,8 @@
 
 The lamp pushes an ``info`` event on every change (plugin, brightness,
 rotation, schedule...), and takes commands the REST API does not have
-(rotate, persist-plugin).
+(rotate, persist-plugin, drawing). While its live preview is on, it also
+sends every new frame of the display as a binary message (256 bytes).
 """
 
 import asyncio
@@ -20,6 +21,10 @@ MAX_BACKOFF = 300
 
 type MessageListener = Callable[[dict[str, Any]], None]
 type ConnectionListener = Callable[[bool], None]
+type FrameListener = Callable[[bytes], None]
+
+#: Size of a frame of the display: one brightness byte per LED (16x16).
+FRAME_SIZE = 256
 
 
 class IkeaObegransadWebSocket:
@@ -34,6 +39,9 @@ class IkeaObegransadWebSocket:
         self._closing = False
         self._listener: MessageListener | None = None
         self._connection_listener: ConnectionListener | None = None
+        self._frame_listener: FrameListener | None = None
+        #: Whether the lamp should stream its frames (someone watches them).
+        self._live_preview = False
         # Logged once per outage, not on every reconnection attempt.
         self._unreachable_logged = False
 
@@ -44,6 +52,21 @@ class IkeaObegransadWebSocket:
     def set_connection_listener(self, listener: ConnectionListener | None) -> None:
         """Call ``listener(True)`` on every connection, ``(False)`` when it drops."""
         self._connection_listener = listener
+
+    def set_frame_listener(self, listener: FrameListener | None) -> None:
+        """Call ``listener`` with every frame of the live preview."""
+        self._frame_listener = listener
+
+    async def set_live_preview(self, *, enabled: bool) -> bool:
+        """Turn the frame stream of the lamp on or off.
+
+        Kept across reconnections; False when the lamp cannot be told now
+        (it is told on the next connection).
+        """
+        self._live_preview = enabled
+        if not self.connected:
+            return False
+        return await self.send_json({"event": "live-preview", "enabled": enabled})
 
     def _connection_changed(self, *, connected: bool) -> None:
         if self._connection_listener is not None:
@@ -76,8 +99,8 @@ class IkeaObegransadWebSocket:
         else:
             _LOGGER.debug("Connected to %s", self.ws_url)
         # The firmware streams every frame of the display (binary messages) to
-        # new clients: Home Assistant only needs the info events.
-        await self.send_json({"event": "live-preview", "enabled": False})
+        # new clients: only while a dashboard shows the live preview.
+        await self.send_json({"event": "live-preview", "enabled": self._live_preview})
         self._connection_changed(connected=True)
         return True
 
@@ -108,9 +131,21 @@ class IkeaObegransadWebSocket:
         """Make the active plugin the one the lamp starts with."""
         return await self.send_json({"event": "persist-plugin"})
 
+    async def send_event(self, event: str, **fields: Any) -> bool:
+        """Send ``{"event": event, **fields}`` (e.g. the Draw plugin events)."""
+        return await self.send_json({"event": event, **fields})
+
     async def request_info(self) -> bool:
         """Ask the lamp for an info event."""
         return await self.send_json({"event": "info"})
+
+    def _dispatch_frame(self, data: bytes) -> None:
+        if len(data) != FRAME_SIZE or self._frame_listener is None:
+            return
+        try:
+            self._frame_listener(bytes(data))
+        except Exception:
+            _LOGGER.exception("Error handling a frame")
 
     def _dispatch(self, message: aiohttp.WSMessage) -> None:
         try:
@@ -133,6 +168,8 @@ class IkeaObegransadWebSocket:
         async for message in self._ws:
             if message.type == aiohttp.WSMsgType.TEXT:
                 self._dispatch(message)
+            elif message.type == aiohttp.WSMsgType.BINARY:
+                self._dispatch_frame(message.data)
             elif message.type == aiohttp.WSMsgType.ERROR:
                 _LOGGER.debug("WebSocket error: %s", self._ws.exception())
                 break

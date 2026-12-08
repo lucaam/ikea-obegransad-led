@@ -8,14 +8,15 @@ project.
 ## Development environment
 
 Requirements: Python 3.14 (3.13 for the tests against the oldest supported
-Home Assistant), git, and optionally Node.js for commitlint (pre-commit
-installs actionlint, shellcheck and zizmor by itself).
+Home Assistant), git, and Node.js 22 or newer for the dashboard card and
+commitlint (pre-commit installs actionlint, shellcheck and zizmor by
+itself).
 
 ```bash
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements-dev.txt
-npm ci                                    # commitlint (optional)
+npm ci                                    # the card's tools and commitlint
 pre-commit install --hook-type pre-commit --hook-type pre-push --hook-type commit-msg
 ```
 
@@ -30,6 +31,31 @@ The integration is `custom_components/ikea_obegransad_led/`:
 | `config_flow.py`, `__init__.py` | Setup, reconfiguration, migration of old entries |
 | `translations/*.json`, `icons.json`, `services.yaml` | Texts (`en.json` is the source), icons, action fields |
 | `brand/` | Icons shown by Home Assistant 2026.3+ (`python scripts/brand_icon.py`) |
+| `ws_api.py`, `card.py` | The WebSocket commands of the dashboard card (state, frames, drawing), and serving the card |
+| `frontend/ikea-obegransad-card.js` | The card, built from `card/` (not committed: see below) |
+
+## Dashboard card
+
+The card is TypeScript and [Lit](https://lit.dev) in `card/` (`src/`, tests
+in `test/`), bundled by esbuild into
+`custom_components/ikea_obegransad_led/frontend/ikea-obegransad-card.js`.
+The bundle is not committed: the release builds it into the zip, and so
+does the release dry run of a pull request. Build it to try a checkout in
+Home Assistant (without it the integration works, without the card):
+
+```bash
+npm run card:check   # TypeScript, strict
+npm run card:test    # vitest in happy-dom, 100% coverage
+npm run card:build
+```
+
+The card talks only to Home Assistant: the commands of `ws_api.py` and the
+actions and entities of the integration, never to the lamp. Its texts are
+in `card/src/i18n.ts`, in every language of the integration.
+
+To see a change in Home Assistant: build, restart Home Assistant and reload
+the dashboard (the URL of the card carries a hash of the file, so the
+browser loads the new one).
 
 ## Tests
 
@@ -96,7 +122,7 @@ over 120 characters and runs commitlint.
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `ci.yml` | pull requests; on `main` called by `release.yml`; every Monday | tests (latest and minimum Home Assistant), pre-commit, actionlint + zizmor, hassfest, HACS validation; on pull requests the release dry run (plan and zip, uploaded as the `release-dry-run` artifact to try the change in a Home Assistant) |
+| `ci.yml` | pull requests; on `main` called by `release.yml`; every Monday | tests (latest and minimum Home Assistant), the dashboard card (type check, tests, build), pre-commit, actionlint + zizmor, hassfest, HACS validation; on pull requests the release dry run (plan and zip, uploaded as the `release-dry-run` artifact to try the change in a Home Assistant) |
 | `pr-title.yml` | pull requests | the title (job `commitlint`) and what merging releases |
 | `release.yml` | push to `main`, manual run | the checks of `ci.yml`, then version, zip, tag and GitHub release ([RELEASE.md](RELEASE.md)) |
 

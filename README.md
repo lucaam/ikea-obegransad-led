@@ -27,6 +27,9 @@ polling, the WebSocket for instant updates.
 - **Display**: rotate it, keep the current plugin across reboots, a camera
   with a live preview of the 16×16 matrix, the raw pixels as an action
   response.
+- **Dashboard card**, installed with the integration: the live display of
+  the lamp, drawing on it, messages, the plugin schedule, the night mode and
+  the options of the plugins, like the web page of the lamp.
 - **Firmware updates** (ESP32): an update entity installs the official
   releases of the firmware over Wi-Fi, keeping the settings of the lamp.
 - **Sensors**: rotation, brightness, active plugin, status, schedule length,
@@ -149,6 +152,44 @@ data:
 
 More automations and dashboard cards: [EXAMPLES.md](EXAMPLES.md).
 
+### Dashboard card
+
+The integration comes with a dashboard card: there is no resource to add.
+*Edit dashboard → Add card →* **IKEA OBEGRÄNSAD Led** (its visual editor
+has the lamp, the name and the sections), or in YAML:
+
+```yaml
+type: custom:ikea-obegransad-card
+entity: light.ikea_obegransad_led_wall_light
+name: Living room                                  # optional
+sections: [draw, message, schedule, night, options] # optional: all by default
+```
+
+| The live display | Drawing (dark theme) | The plugin schedule |
+| --- | --- | --- |
+| <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card.png" alt="The card: power, brightness, the live display of the lamp, the plugin, rotation and the sections" width="260"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-drawing.png" alt="Drawing on the display of the lamp with the Draw plugin" width="260"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-schedule.png" alt="The plugin schedule being edited" width="260"> |
+
+- **Display**: what the lamp shows, live and turned like the lamp. Home
+  Assistant relays it (at most 20 frames per second), so it also works away
+  from home and on HTTPS; the lamp sends frames only while a card shows
+  them. *Live* means the WebSocket of the lamp is connected.
+- **Controls**: power, brightness, the plugin, rotate left or right, keep
+  the plugin at startup.
+- **Draw**: tap or drag on the display (the first LED decides between
+  drawing and erasing); clear, save and load the drawing of the lamp; import
+  an image (scaled to 16×16, the dark pixels lit). It needs the Draw plugin
+  (the card offers to switch to it) and a stopped schedule.
+- **Message**: text, repeat, delay and an optional graph.
+- **Schedule**: start and stop it; add, remove, reorder and time the
+  plugins, then save and start; clear it.
+- **Night mode**: the scheduled brightness (on or off, from, to, level).
+- **Options**: the step of Game of Life and the ArtNet universe, while that
+  plugin runs. The firmware does not report them: the card shows the last
+  value set from it.
+
+Drawing and the plugin options need a user allowed to control the light,
+and the WebSocket of the lamp connected (*Live*).
+
 ### Firmware updates
 
 The *Firmware* update entity compares the firmware of the lamp with the
@@ -258,8 +299,9 @@ the REST API and the WebSocket, like this one.
 
 - **Pros**: most of the firmware's features (plugins as light effects,
   power, messages with graphs, plugin schedule and scheduled brightness,
-  rotation, persisted plugin, screen preview, sensors, diagnostics),
-  firmware updates on ESP32, push updates with polling every 5 minutes, four
+  rotation, persisted plugin, screen preview, sensors, diagnostics), a
+  dashboard card with the live display and drawing, firmware updates on
+  ESP32, push updates with polling every 5 minutes, four
   languages, tested against the oldest and the newest supported Home
   Assistant, MIT license.
 - **Cons**: more entities per lamp (the less useful ones are disabled by
