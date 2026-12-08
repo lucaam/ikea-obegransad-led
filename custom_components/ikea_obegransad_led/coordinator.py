@@ -4,7 +4,7 @@ Also the releases of the firmware, read from GitHub every few hours.
 """
 
 import logging
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
@@ -28,7 +28,7 @@ from .firmware import (
     async_fetch_releases,
     running_firmware,
 )
-from .websocket import IkeaObegransadWebSocket
+from .websocket import FRAME_SIZE, IkeaObegransadWebSocket
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -73,6 +73,10 @@ class IkeaObegransadLedDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         self.ota_metadata: dict[str, Any] | None = None
         self._ota_metadata_read = False
         self._was_connected = False
+        #: The last frame of the display (from info events and the live
+        #: preview), None until one arrived.
+        self.frame: bytes | None = None
+        self._frame_listeners: list[Callable[[bytes], None]] = []
 
     async def _async_update_data(self) -> dict[str, Any]:
         try:
@@ -216,10 +220,71 @@ class IkeaObegransadLedDataUpdateCoordinator(DataUpdateCoordinator[dict[str, Any
         return True
 
     @callback
+    def async_subscribe_frames(
+        self, listener: Callable[[bytes], None]
+    ) -> Callable[[], None]:
+        """Call ``listener`` with every frame; the lamp streams while asked.
+
+        The first subscriber turns the live preview of the lamp on, the last
+        one that leaves turns it off: the lamp only sends frames while a
+        dashboard shows them. Returns the function that unsubscribes.
+        """
+        self._frame_listeners.append(listener)
+        if len(self._frame_listeners) == 1:
+            self.config_entry.async_create_task(
+                self.hass, self.websocket.set_live_preview(enabled=True)
+            )
+
+        @callback
+        def unsubscribe() -> None:
+            self._frame_listeners.remove(listener)
+            if not self._frame_listeners:
+                self.config_entry.async_create_task(
+                    self.hass, self.websocket.set_live_preview(enabled=False)
+                )
+
+        return unsubscribe
+
+    @callback
+    def async_handle_frame(self, frame: bytes) -> None:
+        """A new frame of the display."""
+        self.frame = frame
+        for listener in list(self._frame_listeners):
+            listener(frame)
+
+    @property
+    def card_state(self) -> dict[str, Any]:
+        """What the dashboard card shows, from the state of the lamp."""
+        data = self.data or {}
+        return {
+            "available": self.last_update_success,
+            "power": data.get("power"),
+            "brightness": data.get("brightness"),
+            "base_brightness": data.get("baseBrightness"),
+            "plugin": data.get("plugin"),
+            "plugins": [
+                {"id": plugin_id, "name": name}
+                for name, plugin_id in self.plugins.items()
+            ],
+            "rotation": data.get("rotation", 0),
+            "schedule_active": bool(data.get("scheduleActive")),
+            "schedule": self.schedule,
+            "brightness_schedule": self.brightness_schedule,
+            "status": data.get("status"),
+            "websocket": self.websocket.connected,
+        }
+
+    @callback
     def async_handle_push(self, payload: dict[str, Any]) -> None:
         """Merge a WebSocket info event into the state."""
         if payload.get("event") != "info":
             return
+        frame = payload.get("data")
+        if isinstance(frame, list) and len(frame) == FRAME_SIZE:
+            try:
+                self.async_handle_frame(bytes(frame))
+            except (TypeError, ValueError):
+                _LOGGER.debug("Ignoring display data that is not 256 bytes")
         update = {k: v for k, v in payload.items() if k not in PUSH_ONLY_KEYS}
         self.async_set_updated_data({**(self.data or {}), **update})
 

@@ -34,8 +34,17 @@ EXCLUDED_DIRS = frozenset({"__pycache__"})
 EXCLUDED_SUFFIXES = frozenset({".pyc", ".pyo"})
 #: Every entry of the zip gets this timestamp (the earliest zip allows).
 TIMESTAMP = (1980, 1, 1, 0, 0, 0)
+#: The dashboard card, built from card/ by ``npm run card:build`` (not
+#: committed: the release builds it before packaging).
+CARD = "frontend/ikea-obegransad-card.js"
 #: Files the integration cannot do without.
-REQUIRED = ("__init__.py", "manifest.json", "translations/en.json", "brand/icon.png")
+REQUIRED = (
+    "__init__.py",
+    "manifest.json",
+    "translations/en.json",
+    "brand/icon.png",
+    CARD,
+)
 
 
 class PackageError(Exception):
@@ -90,6 +99,8 @@ def build(version: str, output: Path, root: Path = ROOT) -> Path:
     missing = [name for name in REQUIRED if name not in names]
     if missing:
         msg = f"{source} has no {', '.join(missing)}"
+        if CARD in missing:
+            msg += " (build the card first: npm ci && npm run card:build)"
         raise PackageError(msg)
     output.mkdir(parents=True, exist_ok=True)
     target = output / asset_name(root)

@@ -51,16 +51,19 @@ gate (ci.yml) ──► version ──► package ──► publish
 ```
 
 1. **gate**: `ci.yml` called with `workflow_call`, the same checks as pull
-   requests (tests on the latest and the minimum Home Assistant, pre-commit,
-   actionlint and zizmor, hassfest, HACS validation).
+   requests (tests on the latest and the minimum Home Assistant, the
+   dashboard card, pre-commit, actionlint and zizmor, hassfest, HACS
+   validation).
 2. **version**: the next version and its notes. Without releasable commits
    the workflow stops here. It also stops, publishing nothing, when the
    commit is already in a newer release (an old run started again) or when a
    release tag outside the history of the commit is equal to or higher than
    the next version (see [Troubleshooting](#troubleshooting)).
 3. **package**: the zip of that version, built from the released commit
-   (sorted entries and fixed timestamps: the same commit and version give
-   the same bytes), checked, and attested (GitHub artifact attestation,
+   with the dashboard card bundled from `card/` (`npm ci`, then
+   `npm run card:build`; the zip needs it) (sorted entries and fixed
+   timestamps: the same commit and version give the same bytes), checked,
+   and attested (GitHub artifact attestation,
    keyless Sigstore). The Sigstore bundle is kept as
    `ikea-obegransad-led.zip.sigstore.json`.
 4. **publish**, the only job that makes anything public: it reads the

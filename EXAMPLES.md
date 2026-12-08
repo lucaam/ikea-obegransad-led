@@ -415,6 +415,10 @@ automation:
 
 ## Lovelace Card Examples
 
+The integration has its own card, with the live display and drawing: see
+[Dashboard card](README.md#dashboard-card). The examples below use only the
+cards of Home Assistant.
+
 ### Basic Control Card
 
 ```yaml

@@ -2,8 +2,8 @@
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "description": [
     "Every merge to main is released by .github/workflows/release.yml according to its Conventional Commit type.",
-    "The integration has no runtime dependency of its own (manifest.json: requirements []), so every update here is tooling:",
-    "chore(deps) for the test and lint tools, ci(deps) for GitHub Actions; neither releases anything.",
+    "The integration has no Python requirement of its own (manifest.json: requirements []). Its only runtime dependencies are those bundled into the dashboard card (package.json dependencies): fix(deps), released as a patch.",
+    "Everything else is tooling: chore(deps) for the test, lint and build tools, ci(deps) for GitHub Actions; neither releases anything.",
     "The minimum Home Assistant of the tests (requirements-test-min.txt) follows hacs.json and is raised by hand."
   ],
   "extends": [
@@ -50,7 +50,7 @@
       "enabled": false
     },
     {
-      "description": "Test and lint tools (requirements, pre-commit hooks, commitlint): one weekly pull request",
+      "description": "Test, lint and build tools (requirements, pre-commit hooks, package.json): one weekly pull request",
       "matchFileNames": [
         "requirements-*.txt",
         ".pre-commit-config.yaml",
@@ -62,6 +62,20 @@
         "digest"
       ],
       "groupName": "dev tools",
+      "schedule": [
+        "* 0-5 * * 1"
+      ]
+    },
+    {
+      "description": "Bundled into the dashboard card (package.json dependencies): fix(deps), so that the release ships it",
+      "matchFileNames": [
+        "package.json"
+      ],
+      "matchDepTypes": [
+        "dependencies"
+      ],
+      "semanticCommitType": "fix",
+      "groupName": "dashboard card dependencies",
       "schedule": [
         "* 0-5 * * 1"
       ]

@@ -188,6 +188,8 @@ def mock_websocket() -> Generator[MagicMock]:
         websocket.listen_forever = AsyncMock(return_value=None)
         websocket.rotate_display.return_value = True
         websocket.persist_plugin.return_value = True
+        websocket.send_event.return_value = True
+        websocket.set_live_preview.return_value = True
         yield websocket
 
 

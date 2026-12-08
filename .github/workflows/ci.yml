@@ -29,6 +29,7 @@ defaults:
 
 env:
   PYTHON_VERSION: "3.14"
+  NODE_VERSION: "26"
   # Version of the dry-run zip when the pull request releases nothing.
   DRY_RUN_VERSION: 0.0.1
 
@@ -147,6 +148,40 @@ jobs:
             pre-commit run "$hook" --all-files --show-diff-on-failure
           done
 
+  # Required status check "Dashboard card": the TypeScript of card/
+  # type-checked, its tests (100% coverage, in happy-dom) and its build.
+  card:
+    name: Dashboard card
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+
+      - name: Install the dependencies (package-lock.json)
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Type-check
+        run: npm run card:check
+
+      - name: Run the tests
+        run: npm run card:test
+
+      - name: Build the card
+        run: |
+          npm run card:build
+          test -s custom_components/ikea_obegransad_led/frontend/ikea-obegransad-card.js
+
   # Manifest, translations, services and icons, as Home Assistant validates
   # them (the hassfest image is always the latest one).
   hassfest:
@@ -208,6 +243,17 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # Not committed: built into the zip, as the release does.
+      - name: Build the dashboard card
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run card:build
+
       # On the merge of the pull request into main, so the tags of main are
       # in its history. (The "commitlint" check tells what the squash merge
       # releases: this plan counts every commit of the branch.) A re-run of
@@ -238,6 +284,7 @@ jobs:
           unzip -q "$zip" -d "$RUNNER_TEMP/extracted"
           jq -e --arg version "$version" '.version == $version' "$RUNNER_TEMP/extracted/manifest.json"
           grep -qx "VERSION: Final = \"$version\"" "$RUNNER_TEMP/extracted/const.py"
+          test -s "$RUNNER_TEMP/extracted/frontend/ikea-obegransad-card.js"
           echo "zip=$zip" >> "$GITHUB_OUTPUT"
 
       - name: Upload the zip
