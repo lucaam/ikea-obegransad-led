@@ -8,7 +8,7 @@
     "@commitlint/config-conventional": "^21.0.0",
     "@vitest/coverage-v8": "^5.0.0",
     "esbuild": "^0.28.2",
-    "happy-dom": "^20.14.6",
+    "happy-dom": "^21.0.0",
     "typescript": "^6.0.3",
     "vitest": "^5.0.0"
   },
