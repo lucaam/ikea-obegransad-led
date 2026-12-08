@@ -127,7 +127,9 @@ over 120 characters and runs commitlint.
 | `release.yml` | push to `main`, manual run | the checks of `ci.yml`, then version, zip, tag and GitHub release ([RELEASE.md](RELEASE.md)) |
 
 Actions are pinned by commit SHA and every job declares only the permissions
-it uses. Renovate keeps the tools, hooks and actions up to date.
+it uses. Renovate updates the dependencies every day and merges them once
+the checks pass; the ones bundled into the card make a patch release
+([RELEASE.md](RELEASE.md#dependencies-renovate)).
 
 ## Release
 
