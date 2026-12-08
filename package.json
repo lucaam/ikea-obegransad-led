@@ -6,11 +6,11 @@
   "devDependencies": {
     "@commitlint/cli": "^21.0.0",
     "@commitlint/config-conventional": "^21.0.0",
-    "@vitest/coverage-v8": "^4.1.12",
+    "@vitest/coverage-v8": "^5.0.0",
     "esbuild": "^0.28.2",
     "happy-dom": "^20.14.6",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.12"
+    "vitest": "^5.0.0"
   },
   "scripts": {
     "commitlint": "commitlint",
