@@ -165,9 +165,9 @@ name: Living room                                  # optional
 sections: [draw, message, schedule, night, options] # optional: all by default
 ```
 
-| The live display | Drawing (dark theme) | The plugin schedule |
+| The live display (a real lamp) | Drawing | The plugin schedule |
 | --- | --- | --- |
-| <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card.png" alt="The card: power, brightness, the live display of the lamp, the plugin, rotation and the sections" width="260"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-drawing.png" alt="Drawing on the display of the lamp with the Draw plugin" width="260"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-schedule.png" alt="The plugin schedule being edited" width="260"> |
+| <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-live.png" alt="The card on a real lamp running Meteor Shower: power, brightness, the live display, the plugin, rotation and the sections" width="260"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-drawing.png" alt="Drawing on the display of the lamp with the Draw plugin" width="260"> | <img src="https://raw.githubusercontent.com/lucaam/ikea-obegransad-led/main/docs/images/card-schedule.png" alt="The plugin schedule being edited" width="260"> |
 
 - **Display**: what the lamp shows, live and turned like the lamp. Home
   Assistant relays it (at most 20 frames per second), so it also works away
@@ -188,7 +188,9 @@ sections: [draw, message, schedule, night, options] # optional: all by default
   value set from it.
 
 Drawing and the plugin options need a user allowed to control the light,
-and the WebSocket of the lamp connected (*Live*).
+and the WebSocket of the lamp connected (*Live*). When Home Assistant
+cannot reach the lamp (off, or off the network), the card says so and
+shows the lamp again by itself once it is back.
 
 ### Firmware updates
 
@@ -252,6 +254,11 @@ the connection drops, so an offline lamp shows up within seconds.
 
 - **Cannot connect**: check the address and that the lamp answers
   `http://<host>/api/info` from the Home Assistant host.
+- **The card says it cannot reach the lamp**, or the entry is *retrying
+  setup* with "Domain name not found": the lamp is off or off the Wi-Fi
+  (the router forgets its name some hours later). Power it again: Home
+  Assistant and the card find it by themselves. If its address changed and
+  the name does not resolve, use *Reconfigure* with its IP address.
 - **Effects or messages do not work**: the firmware must have the plugins;
   messages show over any plugin (over `DDP` when the lamp has it, which
   leaves the display blank afterwards). Check the log of Home Assistant.

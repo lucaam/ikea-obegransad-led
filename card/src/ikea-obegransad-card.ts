@@ -62,6 +62,12 @@ function percent(value: number): number {
   return Math.round((value * 100) / 255);
 }
 
+function errorCode(error: unknown): unknown {
+  return typeof error === "object" && error !== null && "code" in error
+    ? (error as { code: unknown }).code
+    : undefined;
+}
+
 function errorText(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === "object" && error !== null && "message" in error) {
@@ -185,15 +191,29 @@ export class IkeaObegransadCard extends LitElement {
       } else {
         await unsubscribe();
       }
-    } catch {
+    } catch (error) {
       if (this._config?.entity === entity) {
         this._lamp = undefined;
-        this._error = format(this._t.not_a_lamp, { entity });
         this._retryAfter = Date.now() + RETRY_DELAY;
+        if (errorCode(error) === "unavailable") {
+          // The lamp is off or off the network: Home Assistant keeps trying,
+          // and so does the card (also without changes to wake it up).
+          this._error = format(this._t.lamp_unreachable, { name: this._displayName(entity) });
+          clearTimeout(this._retry);
+          this._retry = setTimeout(() => this._load(), RETRY_DELAY);
+        } else {
+          this._error = format(this._t.not_a_lamp, { entity });
+        }
       }
     } finally {
       if (this._loading === entity) this._loading = undefined;
     }
+  }
+
+  /** The name of the card before the lamp is known. */
+  private _displayName(entity: string): string {
+    const friendly = this.hass?.states[entity]?.attributes.friendly_name;
+    return this._config?.name ?? (typeof friendly === "string" ? friendly : entity);
   }
 
   private _close(): void {
