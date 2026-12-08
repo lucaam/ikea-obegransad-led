@@ -182,3 +182,7 @@ config/*
 
 # commitlint (npm ci)
 node_modules/
+
+# The dashboard card, built from card/ (npm run card:build): the release
+# builds it into the zip
+custom_components/ikea_obegransad_led/frontend/

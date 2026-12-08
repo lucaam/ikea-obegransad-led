@@ -8,8 +8,9 @@ name: Release
 #   gate (ci.yml) --> version --> package --> publish
 #
 #   version  the next version and its release notes;
-#   package  the zip of that version (scripts/release/package.py), with an
-#            attestation of its provenance (Sigstore);
+#   package  the zip of that version (scripts/release/package.py), with the
+#            dashboard card built from card/ and an attestation of its
+#            provenance (Sigstore);
 #   publish  the only job that makes anything public, once every other one
 #            succeeded: the tag and the GitHub release with the zip.
 #
@@ -50,6 +51,7 @@ defaults:
 
 env:
   PYTHON_VERSION: "3.14"
+  NODE_VERSION: "26"
 
 jobs:
   gate:
@@ -143,6 +145,19 @@ jobs:
         with:
           python-version: ${{ env.PYTHON_VERSION }}
 
+      # No cache: the released card is built from package-lock.json alone.
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+
+      # Not committed: built from card/ into the zip.
+      - name: Build the dashboard card
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          npm run card:build
+
       - name: Build the zip (version of the release)
         id: package
         run: |
@@ -152,6 +167,7 @@ jobs:
           unzip -q "$zip" -d "$RUNNER_TEMP/extracted"
           jq -e --arg version "$VERSION" '.version == $version' "$RUNNER_TEMP/extracted/manifest.json"
           grep -qx "VERSION: Final = \"$VERSION\"" "$RUNNER_TEMP/extracted/const.py"
+          test -s "$RUNNER_TEMP/extracted/frontend/ikea-obegransad-card.js"
           echo "zip=$zip" >> "$GITHUB_OUTPUT"
 
       - name: Attest the provenance of the zip

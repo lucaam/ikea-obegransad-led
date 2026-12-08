@@ -239,3 +239,66 @@ async def test_without_connection_listener() -> None:
 
     assert await client.connect()
     await client.listen()
+
+
+async def test_live_preview_and_frames() -> None:
+    frames: list[bytes] = []
+    first = FakeConnection(
+        [
+            aiohttp.WSMessage(aiohttp.WSMsgType.BINARY, bytes(range(256)), None),
+            aiohttp.WSMessage(aiohttp.WSMsgType.BINARY, b"\x01" * 10, None),
+        ]
+    )
+    second = FakeConnection([])
+    client, _ = websocket(first, second)
+    client.set_frame_listener(frames.append)
+
+    # Not connected: remembered for the next connection.
+    assert not await client.set_live_preview(enabled=True)
+    assert await client.connect()
+    assert first.sent == [{"event": "live-preview", "enabled": True}]
+    await client.listen()
+    assert frames == [bytes(range(256))]  # the short frame is ignored
+
+    assert await client.connect()  # the first connection closed
+    assert await client.set_live_preview(enabled=False)
+    assert await client.send_event("led", index=3, status=255)
+    assert second.sent == [
+        {"event": "live-preview", "enabled": True},
+        {"event": "live-preview", "enabled": False},
+        {"event": "led", "index": 3, "status": 255},
+    ]
+
+
+async def test_frames_without_listener_or_with_a_failing_one(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    frame = aiohttp.WSMessage(aiohttp.WSMsgType.BINARY, bytes(256), None)
+    client, _ = websocket(FakeConnection([frame, frame]))
+    assert await client.connect()
+    await client.listen()  # no listener: nothing happens
+
+    def failing(data: bytes) -> None:
+        msg = "bug"
+        raise ValueError(msg)
+
+    client2, _ = websocket(FakeConnection([frame, frame]))
+    client2.set_frame_listener(failing)
+    assert await client2.connect()
+    await client2.listen()
+
+    assert "Error handling a frame" in caplog.text
+
+
+async def test_other_messages_are_skipped() -> None:
+    received: list[dict[str, Any]] = []
+    connection = FakeConnection(
+        [aiohttp.WSMessage(aiohttp.WSMsgType.PONG, b"", None), text('{"a": 1}')]
+    )
+    client, _ = websocket(connection)
+    client.set_listener(received.append)
+    assert await client.connect()
+
+    await client.listen()
+
+    assert received == [{"a": 1}]
