@@ -398,16 +398,76 @@ describe("loading", () => {
     expect(unsubscribe).toHaveBeenCalledTimes(1);
   });
 
-  it("stops following the lamp when it leaves the page", async () => {
+  it("follows the lamp again when it comes back to the page", async () => {
+    // Home Assistant detaches the card when one leaves its view, and attaches
+    // the same card again when one comes back.
     unsubscribe.mockRejectedValue(new Error("connection lost"));
-    const { card } = await setup();
+    const { card, hass, push, $ } = await setup();
     card.remove();
     await settle(card);
     expect(unsubscribe).toHaveBeenCalledTimes(1);
 
-    // Back on the page: follows the lamp again (it never forgot it).
     document.body.append(card);
     await settle(card);
+    expect(hass.callWS).toHaveBeenCalledTimes(2);
+    expect(hass.connection.subscribeMessage).toHaveBeenCalledTimes(2);
+    // The frames reach the card again.
+    const bytes = new Uint8Array(PIXELS);
+    bytes[0] = 255;
+    await push({ frame: btoa(String.fromCharCode(...bytes)) });
+    expect($<IkeaObegransadMatrix>("ikea-obegransad-matrix").frame[0]).toBe(255);
+    expect($(".badge").textContent!.trim()).toBe("Live");
+  });
+
+  it("shows the lamp, not live, until it follows it again", async () => {
+    const { card, hass, $, text } = await setup();
+    let subscribed: (value: Unsubscribe) => void = () => undefined;
+    hass.connection.subscribeMessage = vi.fn(
+      () => new Promise<Unsubscribe>((resolve) => (subscribed = resolve)),
+    ) as never;
+    card.remove();
+    await settle(card);
+
+    document.body.append(card);
+    await settle(card);
+    // The last state stays on screen, but nothing comes yet.
+    expect(text()).toContain("Rain · 47%");
+    expect($(".badge").textContent!.trim()).toBe("Not live");
+
+    subscribed(unsubscribe);
+    await settle(card);
+    expect($(".badge").textContent!.trim()).toBe("Live");
+  });
+
+  it("is live only while it follows the lamp", async () => {
+    let subscribed: (value: Unsubscribe) => void = () => undefined;
+    const hass = fakeHass();
+    hass.connection.subscribeMessage = vi.fn(
+      () => new Promise<Unsubscribe>((resolve) => (subscribed = resolve)),
+    ) as never;
+    const { card, $, text } = await setup({ hass });
+    // The lamp pushes to Home Assistant, which sends this card nothing yet.
+    expect(text()).toContain("Rain · 47%");
+    expect($(".badge").textContent!.trim()).toBe("Not live");
+
+    subscribed(unsubscribe);
+    await settle(card);
+    expect($(".badge").textContent!.trim()).toBe("Live");
+  });
+
+  it("looks for the lamp at once when it comes back after a failure", async () => {
+    const hass = fakeHass();
+    hass.callWS.mockRejectedValue({ code: "unavailable", message: "cannot be reached" });
+    const { card, text } = await setup({ hass });
+    expect(hass.callWS).toHaveBeenCalledTimes(1);
+    card.remove();
+    await settle(card);
+
+    hass.callWS.mockResolvedValue(lamp());
+    document.body.append(card);
+    await settle(card);
+    expect(hass.callWS).toHaveBeenCalledTimes(2);
+    expect(text()).toContain("Rain · 47%");
   });
 
   it("looks for the lamp again once it is reloaded", async () => {
