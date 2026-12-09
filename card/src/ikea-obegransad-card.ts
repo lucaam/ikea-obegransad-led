@@ -86,6 +86,8 @@ export class IkeaObegransadCard extends LitElement {
   declare protected _error?: string;
   declare protected _schedule?: ScheduleItem[];
   declare protected _options: Record<string, number>;
+  /** Whether this card receives the state and the frames now. */
+  declare protected _subscribed: boolean;
 
   static override properties = {
     hass: { attribute: false },
@@ -97,6 +99,7 @@ export class IkeaObegransadCard extends LitElement {
     _error: { state: true },
     _schedule: { state: true },
     _options: { state: true },
+    _subscribed: { state: true },
   };
 
   static override styles = cardStyles;
@@ -112,6 +115,7 @@ export class IkeaObegransadCard extends LitElement {
     super();
     this._frame = new Uint8Array(PIXELS);
     this._options = { game_of_life_delay: 150, artnet_universe: 1 };
+    this._subscribed = false;
   }
 
   // -- Lovelace ----------------------------------------------------------
@@ -152,6 +156,9 @@ export class IkeaObegransadCard extends LitElement {
   // -- life cycle --------------------------------------------------------
   override connectedCallback(): void {
     super.connectedCallback();
+    // Home Assistant attaches the same card again when one comes back to its
+    // view: follow the lamp again, at once.
+    this._retryAfter = 0;
     this._load();
   }
 
@@ -163,18 +170,23 @@ export class IkeaObegransadCard extends LitElement {
   }
 
   override willUpdate(changed: Map<string, unknown>): void {
-    if (changed.has("hass") && !this._lamp) this._load();
+    if (changed.has("hass") && !this._unsubscribe) this._load();
   }
 
   private get _t(): Record<TextKey, string> {
     return texts(this.hass?.locale?.language ?? this.hass?.language);
   }
 
-  /** Find the lamp of the configured light and subscribe to it. */
+  /**
+   * Find the lamp of the configured light and subscribe to it.
+   *
+   * Again after the card was detached (its subscription ends with it): the
+   * lamp and its last state stay on screen until the new state comes.
+   */
   private async _load(): Promise<void> {
     const entity = this._config?.entity;
     if (!this.hass || !entity || !this.isConnected) return;
-    if (this._loading === entity || this._lamp || Date.now() < this._retryAfter) return;
+    if (this._loading === entity || this._unsubscribe || Date.now() < this._retryAfter) return;
     this._loading = entity;
     try {
       const lamp = await this.hass.callWS<Lamp>({ type: `${DOMAIN}/lamp`, entity_id: entity });
@@ -188,6 +200,7 @@ export class IkeaObegransadCard extends LitElement {
       );
       if (this._lamp === lamp && this.isConnected) {
         this._unsubscribe = unsubscribe;
+        this._subscribed = true;
       } else {
         await unsubscribe();
       }
@@ -219,6 +232,7 @@ export class IkeaObegransadCard extends LitElement {
   private _close(): void {
     const unsubscribe = this._unsubscribe;
     this._unsubscribe = undefined;
+    this._subscribed = false;
     if (unsubscribe) void Promise.resolve(unsubscribe()).catch(() => undefined);
   }
 
@@ -230,6 +244,7 @@ export class IkeaObegransadCard extends LitElement {
     }
     if (event.closed) {
       this._unsubscribe = undefined;
+      this._subscribed = false;
       this._lamp = undefined;
       this._retryAfter = Date.now() + RETRY_DELAY;
       clearTimeout(this._retry);
@@ -406,6 +421,8 @@ export class IkeaObegransadCard extends LitElement {
         : t.off;
     const brightness = state.base_brightness ?? state.brightness ?? 0;
     const drawing = this._section === "draw" && this._canDraw;
+    // Live: the lamp streams to Home Assistant, and Home Assistant to this card.
+    const live = state.websocket && this._subscribed;
     return html`<ha-card>
       <div class="header">
         <div class="shape ${on ? "on" : ""}"><ha-icon icon="mdi:dots-grid"></ha-icon></div>
@@ -413,9 +430,7 @@ export class IkeaObegransadCard extends LitElement {
           <div class="name">${name}</div>
           <div class="secondary">${secondary}</div>
         </div>
-        <span class="badge ${state.websocket ? "live" : ""}">
-          ${state.websocket ? t.live : t.offline}
-        </span>
+        <span class="badge ${live ? "live" : ""}">${live ? t.live : t.offline}</span>
         <button
           class="icon-button ${on ? "on" : ""}"
           title=${on ? t.turn_off : t.turn_on}
