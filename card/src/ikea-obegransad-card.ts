@@ -62,6 +62,13 @@ function percent(value: number): number {
   return Math.round((value * 100) / 255);
 }
 
+/**
+ * What a lamp that is off shows: no LED lit. Its firmware keeps running the
+ * plugin while the display is off, so the frames it streams are not what the
+ * LEDs show.
+ */
+const DARK_FRAME = new Uint8Array(PIXELS);
+
 function errorCode(error: unknown): unknown {
   return typeof error === "object" && error !== null && "code" in error
     ? (error as { code: unknown }).code
@@ -453,7 +460,7 @@ export class IkeaObegransadCard extends LitElement {
         @change=${this._brightness}
       />
       <ikea-obegransad-matrix
-        .frame=${displayFrame(this._frame, state.rotation)}
+        .frame=${on || drawing ? displayFrame(this._frame, state.rotation) : DARK_FRAME}
         ?drawing=${drawing}
         ?dimmed=${!on}
         @pixel=${this._pixel}

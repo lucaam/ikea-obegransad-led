@@ -506,6 +506,27 @@ describe("the live display", () => {
     expect(matrix.frame[PIXELS - 1]).toBe(255);
   });
 
+  it("shows the LEDs of a lamp that is off dark, though its plugin keeps running", async () => {
+    const { push, tab, $ } = await setup();
+    const bytes = new Uint8Array(PIXELS);
+    bytes[0] = 255;
+    const lit = btoa(String.fromCharCode(...bytes));
+    const matrix = $<IkeaObegransadMatrix>("ikea-obegransad-matrix");
+
+    await push({ state: lampState({ power: false }) });
+    await push({ frame: lit });
+    expect(matrix.frame.every((value) => value === 0)).toBe(true);
+
+    await push({ state: lampState({ power: true }) });
+    expect(matrix.frame[0]).toBe(255);
+
+    // a drawing stays visible on the card while the display is off
+    await push({ state: lampState({ power: false, plugin: 1 }) });
+    await tab("Draw");
+    expect(matrix.drawing).toBe(true);
+    expect(matrix.frame[0]).toBe(255);
+  });
+
   it("dims the display of a lamp that is off, or unavailable", async () => {
     const { push, $, text, button } = await setup();
     const matrix = $<IkeaObegransadMatrix>("ikea-obegransad-matrix");
