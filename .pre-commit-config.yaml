@@ -24,7 +24,7 @@ repos:
       - id: check-added-large-files
 
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.6
+    rev: v0.17.8
     hooks:
       - id: ruff-check
         args: ["--fix"]
@@ -53,7 +53,7 @@ repos:
       - id: check-renovate
 
   - repo: https://github.com/zizmorcore/zizmor-pre-commit
-    rev: v1.33.1
+    rev: v1.34.0
     hooks:
       - id: zizmor
         # Offline audits only: the same result locally and in CI.
